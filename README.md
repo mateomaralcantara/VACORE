@@ -13,10 +13,10 @@ Funciona en Windows, Linux y macOS con Python 3.11 o posterior. No necesita Node
 ```powershell
 cd "$env:USERPROFILE\Desktop\VSC\VACORE-MASTER\VACORE-OS"
 git pull
-py -3 start.py
+python start.py
 ```
 
-También puedes hacer doble clic en `INICIAR-VACORE.bat`. Si el navegador no se abre solo, abre http://127.0.0.1:3015. Para cambiar el puerto, usa `py -3 start.py --port 3016`. Para detenerlo, pulsa Ctrl+C. No ejecutes dos instancias con la misma base de datos.
+También puedes hacer doble clic en `INICIAR-VACORE.bat`. Si el navegador no se abre solo, abre http://127.0.0.1:3015. Para cambiar el puerto, usa `python start.py --port 3016`. Si `python` no funciona en tu equipo, prueba `py -3 start.py`. Para detenerlo, pulsa Ctrl+C. No ejecutes dos instancias con la misma base de datos.
 
 ## Crear tu primera app
 
@@ -55,11 +55,11 @@ VACORE usa Claude Opus 5.5 (`claude-opus-5-5`) con esfuerzo alto. Cada ejecució
 El precio de referencia es de 4 USD por millón de tokens de entrada y 20 USD por millón de tokens de salida. VACORE no calcula el importe ni pone un tope de gasto.
 
 ```powershell
-py -3 -m pip install anthropic
+python -m pip install anthropic
 ant auth login                      # o define $env:ANTHROPIC_API_KEY en esta sesión
 $env:VACORE_ALLOW_REMOTE = '1'
 $env:VACORE_ALLOW_PAID = '1'
-py -3 start.py
+python start.py
 ```
 
 Después elige el proveedor Claude, marca el consentimiento y confirma cada ejecución. Para usar otro modelo, define `$env:VACORE_ANTHROPIC_MODEL`.
@@ -75,7 +75,7 @@ $env:VACORE_ALLOW_REMOTE = '1'
 $env:VACORE_ALLOW_PAID = '1'
 $env:OPENAI_API_KEY = 'TU_CLAVE_API'
 $env:VACORE_OPENAI_MODEL = 'ID_DE_MODELO_COMPATIBLE'
-py -3 start.py
+python start.py
 ```
 
 No usa la cuota de ChatGPT Plus. Las variables desaparecen al cerrar la terminal.
@@ -83,7 +83,7 @@ No usa la cuota de ChatGPT Plus. Las variables desaparecen al cerrar la terminal
 ## Pruebas
 
 ```powershell
-py -3 -m unittest discover -s tests -v
+python -m unittest discover -s tests -v
 ```
 
 Las pruebas usan modelos simulados y no consumen APIs. Se probó en Linux: pruebas unitarias y un recorrido completo en navegador con un modelo simulado. **No se ha probado en Windows real ni con un modelo real.**
