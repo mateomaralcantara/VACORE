@@ -76,6 +76,11 @@ require('fs').mkdirSync(out, { recursive: true });
   step('Explain selection: ' + (await page.textContent('#lesson h4 + p')));
   await page.screenshot({ path: out + '/3-tutor.png' });
 
+  // After a reload the latest run (here: the explanation) must come back instead of an empty tutor panel.
+  await page.reload();
+  await page.waitForFunction(() => document.getElementById('lesson').textContent.includes('Seleccionaste'), null, { timeout: 8000 });
+  step('Reload restores the last run in the Tutor panel');
+
   if (pageErrors.length) throw Error('Studio page errors: ' + pageErrors.join(' | '));
   step('No errors in the studio page itself');
 

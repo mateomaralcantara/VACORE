@@ -49,6 +49,21 @@ async function loadProjects() {
   if (state.pid && state.projects.some(p => p.id === state.pid)) $('project').value = state.pid;
   else if (state.projects.length) await selectProject(state.projects[0].id);
 }
+// After a reload, show the latest run again (its lesson and any change still waiting for approval).
+async function restoreLastRun() {
+  const p = state.pid;
+  const rows = await api(url('runs'));
+  if (p !== state.pid || !rows.length) return;
+  await showRun(rows[0].id);
+  const r = state.run;
+  if (!r || ['queued', 'running'].includes(r.status)) return;
+  renderLesson(r);
+  const pending = r.changes.find(c => c.state === 'pending');
+  if (pending) {
+    await openChange(pending.id);
+    notice('Recuperé tu última ejecución: tiene cambios pendientes. Revísalos y pulsa «Aplicar todos».');
+  }
+}
 async function selectProject(id) {
   if (!confirmDiscard()) { $('project').value = state.pid; return; }
   Object.assign(state, {pid: id, runId: null, run: null, change: null, file: null, dirty: false});
@@ -59,6 +74,7 @@ async function selectProject(id) {
   await loadTree();
   $('mode').value = state.tree.length ? 'coder' : 'builder'; updateRunLabel();
   refreshPreview();
+  await restoreLastRun();
   if (state.view === 'memory') await loadMemory();
   if (state.view === 'history') await loadHistory();
 }
