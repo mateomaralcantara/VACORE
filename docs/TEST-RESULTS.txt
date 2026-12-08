@@ -1,0 +1,26 @@
+test_cancel (test_core.CoreTests.test_cancel) ... ok
+test_conflict (test_core.CoreTests.test_conflict) ... ok
+test_http (test_core.CoreTests.test_http) ... ok
+test_memory_and_restart (test_core.CoreTests.test_memory_and_restart) ... ok
+test_mock_model_pipeline (test_core.CoreTests.test_mock_model_pipeline) ... ok
+test_new_file_and_rollback (test_core.CoreTests.test_new_file_and_rollback) ... ok
+test_read_tree_and_secrets (test_core.CoreTests.test_read_tree_and_secrets) ... ok
+test_reconcile (test_core.CoreTests.test_reconcile) ... ok
+test_remote_lock (test_core.CoreTests.test_remote_lock) ... ok
+test_rollback_conflict (test_core.CoreTests.test_rollback_conflict) ... ok
+test_stage_apply_rollback (test_core.CoreTests.test_stage_apply_rollback) ... ok
+test_symlink (test_core.CoreTests.test_symlink) ... ok
+test_syntax_gate (test_core.CoreTests.test_syntax_gate) ... ok
+test_tutor_no_mutations (test_core.CoreTests.test_tutor_no_mutations) ... ok
+test_unseen_existing_file_rejected (test_core.CoreTests.test_unseen_existing_file_rejected) ... ok
+
+----------------------------------------------------------------------
+Ran 15 tests in 1.120s
+
+OK
+
+JavaScript syntax: node --check web/app.js — OK
+Python bytecode: python -m compileall -q vacore — OK
+Environment: Linux / Python 3.13.5 / Node 22.16.0.
+Live model and Windows tests not executed.
+Browser UI smoke test: not executed — Chromium blocked loopback navigation with ERR_BLOCKED_BY_ADMINISTRATOR. HTTP integration test passed.

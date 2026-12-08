@@ -1,0 +1,27 @@
+# Estado de implementación y ruta de evolución
+
+## Operativo en 0.1.0
+
+- Servidor HTTP local, interfaz web estática y persistencia SQLite.
+- Registro de múltiples carpetas, exploración filtrada, editor UTF-8 y preparación de archivos nuevos.
+- Perfiles de Harness y agente: Coder, Tutor, Arquitecto, Revisor y Depurador; cinco Skills declarativas incluidas.
+- Selección explícita del contexto, memoria con notas de proyecto, un agente activo a la vez.
+- Adaptador Ollama y adaptador OpenAI opcional, bloqueo financiero de API remota por defecto.
+- Contrato JSON de respuesta, propuestas sin ejecución automática, diff, validación sintáctica Python/JSON, aprobación, respaldo y rollback por archivo.
+- Historial, eventos, conteo de tokens cuando disponible, reintento de ejecuciones interrumpidas, reconciliación de escrituras.
+- Pruebas unitarias e integración HTTP y proveedor simulado (solo test).
+
+## Pendiente / no implementado
+
+1. **Auditoría real de los repositorios originales**. Inventario de funciones, pruebas, dependencias, licencias y migración. Integrar los módulos originales para preservar su identidad y funcionalidad.
+2. IDE avanzado: editor con resaltado, LSP/AST, terminal aislada, preview segura, Git Worktrees y ejecución de pruebas en sandbox. Conectar editor existente si conviene.
+3. Orquestación durable y paralela: planes con DAG, dependencias, colas, leases, reintentos acotados, checkpoints transaccionales y eventos. Meta-Harness adaptativo de múltiples implementaciones. En 0.1.0 solo hay selección por perfil y ejecución acotada de una llamada.
+4. Más adaptadores: Claude, Gemini, DeepSeek, Codex, MCP, A2A, ACP mediante interfaces autorizadas; control de costos con reservas atómicas y límites de proveedor. No existe router automático todavía.
+5. Memoria avanzada: búsqueda semántica, RAG, procedencia, borrado y exportación. Actualmente notas manuales con recuperación opcional de cinco notas recientes.
+6. Agent/Skill/Tool/Harness/Workflow Factory con candidatos aislados, validación independiente, versionado y aprobación. Actualmente catálogo estático.
+7. Evaluación independiente, Arena, benchmarks reproducibles y evolución controlada. Las pruebas de sintaxis actuales no certifican seguridad ni calidad funcional.
+8. Autenticación multiusuario, aislamiento por organización, permisos granulares, auditoría y despliegue empresarial. No publicar el servidor local en Internet.
+
+## Criterio de migración
+
+Cada componente migrado debe tener pruebas antes y después, inventario de funcionalidad, evidencia y rollback. No marcar completado por la existencia de carpetas o botones. Primero lograr paridad de programación/Tutor y luego ampliar la plataforma.
