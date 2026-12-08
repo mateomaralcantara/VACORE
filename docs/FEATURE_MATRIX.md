@@ -1,27 +1,27 @@
-# Matriz de capacidades — especificación IDE-TUTOR-AGENT 2.0 frente a VACORE 0.1.0
+# Matriz de capacidades — especificación IDE-TUTOR-AGENT 2.0 frente a VACORE Studio 0.2.0
 
 Estados permitidos:
 - **Implementado**: existe y tiene prueba o verificación reproducible.
 - **Parcial**: existe una parte; el resto de la especificación no está.
 - **No implementado**: no existe en el código.
 
-Ninguna fila está marcada como implementada sin evidencia. La columna "Evidencia" indica dónde se comprueba.
+Ninguna fila está marcada como implementada sin evidencia. La columna "Evidencia" indica dónde se comprueba. «Recorrido e2e» es `scripts/e2e/` (navegador real, modelo simulado).
 
 ## 1. Criterios de aceptación de la sección 27
 
 | # | Criterio | Estado | Evidencia |
 |---|---|---|---|
-| 1 | Abrir un proyecto existente | Implementado | `POST /api/projects`; `test_read_tree_and_secrets` |
+| 1 | Abrir un proyecto existente o crear uno nuevo | Implementado | `POST /api/projects`, `POST /api/projects/new`; `test_read_tree_and_secrets`, `test_create_project`, recorrido e2e |
 | 2 | Navegar y editar archivos | Parcial | Explorador y editor de texto; edición solo como cambio preparado; no hay guardado directo |
-| 3 | Ejecutar comandos autorizados | No implementado | No hay terminal ni ejecución de procesos |
-| 4 | Modelo local y proveedor remoto autorizado | Parcial | Ollama implementado y verificado en Windows; OpenAI implementado pero no probado con clave real |
-| 5 | Solicitar una modificación de código | Parcial | Modo `coder` con modelo simulado en pruebas; no probado con modelo real |
+| 3 | Ejecutar comandos autorizados | No implementado | No hay terminal ni procesos. La vista previa ejecuta apps web estáticas en el navegador, no comandos |
+| 4 | Modelo local y proveedor remoto autorizado | Parcial | Ollama verificado en Windows (0.1.0). OpenAI y Claude implementados y bloqueados; Claude probado solo con SDK simulado (`test_claude_adapter_with_fake_sdk`) |
+| 5 | Solicitar una modificación de código | Parcial | Modos `builder`, `coder` y `debug` con modelo simulado en pruebas y recorrido e2e; no probado con modelo real |
 | 6 | Revisar y aprobar diferencias | Implementado | `test_stage_apply_rollback`; aprobación por archivo |
 | 7 | Ejecutar pruebas del proyecto | No implementado | El evento lo declara explícitamente |
 | 8 | Revertir modificaciones | Implementado | `test_stage_apply_rollback`, `test_rollback_conflict` |
-| 9 | Seleccionar código y recibir explicación | No implementado | Solo se incluyen archivos completos, no selecciones |
-| 10 | Convertir código en lección | No implementado | — |
-| 11 | Realizar un ejercicio relacionado | No implementado | — |
+| 9 | Seleccionar código y recibir explicación | Parcial | «Explicar selección»; `test_repair_errors_selection_and_levels`, recorrido e2e. Calidad con modelo real no medida |
+| 10 | Convertir código en lección | Parcial | Lección estructurada en cada ejecución (resumen, pasos, conceptos, pregunta); `test_builder_creates_files_with_lesson`. Sin lecciones guardadas ni secuencia |
+| 11 | Realizar un ejercicio relacionado | No implementado | Solo una pregunta de comprobación, sin ejercicio evaluado |
 | 12 | Evaluación basada en pruebas | No implementado | — |
 | 13 | Consultar progreso educativo | No implementado | — |
 | 14 | Establecer límites de consumo | Parcial | Se muestran tokens cuando el proveedor los informa; no hay presupuestos ni límites |
@@ -33,10 +33,10 @@ Ninguna fila está marcada como implementada sin evidencia. La columna "Evidenci
 |---|---|---|
 | 1. Autopilot | No implementado | Sin ciclo de verificación |
 | 2. Copilot | Parcial | Propuesta y aprobación manual; sin sugerencias en línea |
-| 3. Tutor | Parcial | Modo `tutor` sin modificar archivos; sin diagnóstico ni niveles |
-| 4. Learn by building | No implementado | — |
+| 3. Tutor | Parcial | Modo `tutor` con tres niveles y explicación de selección; sin diagnóstico del alumno |
+| 4. Learn by building | Parcial | Crear proyecto + lección paso a paso + vista previa; sin progresión ni ejercicios |
 | 5. Architect | Parcial | Modo `architect`, solo texto |
-| 6. Debugger | Parcial | Modo `debug` con propuesta de cambios; sin reproducción de fallos |
+| 6. Debugger | Parcial | Modo `debug` con los errores reales de la vista previa; sin reproducción automática ni verificación tras reparar |
 | 7. Research | No implementado | — |
 | 8. Examination | No implementado | — |
 
@@ -45,29 +45,31 @@ Ninguna fila está marcada como implementada sin evidencia. La columna "Evidenci
 | Área | Requisito | Estado |
 |---|---|---|
 | Izquierda | Explorador de archivos | Implementado |
-| Izquierda | Proyectos | Implementado (selector) |
+| Izquierda | Proyectos | Implementado (selector, crear nuevo, abrir existente) |
 | Izquierda | Repositorios, Git, dependencias, recursos, MCP, academia | No implementado |
-| Izquierda | Agentes | Parcial (catálogo estático en "Harness y agentes") |
+| Izquierda | Agentes | No implementado (la pestaña de catálogo se retiró en 0.2.0; el catálogo sigue en `/api/catalog`) |
 | Izquierda | Historial | Implementado |
 | Izquierda | Configuración | Implementado (vista de proveedor) |
 | Centro | Editor con pestañas, Monaco, resaltado, autocompletado | No implementado (`textarea`) |
 | Centro | Diagnósticos, LSP | No implementado |
 | Centro | Diferencias | Implementado |
 | Centro | Edición de varios archivos | Parcial (un archivo a la vez) |
-| Centro | Vista previa, diagramas, notebooks, editor visual | No implementado |
+| Centro | Vista previa | Parcial (panel Resultado: apps web estáticas, aislada y sin red) |
+| Centro | Diagramas, notebooks, editor visual | No implementado |
 | Derecha | Agente programador | Parcial |
-| Derecha | Tutor, planificador, revisor | Parcial (modos, no paneles separados) |
+| Derecha | Tutor | Parcial (panel propio con lección, conceptos, pregunta y preguntas libres) |
+| Derecha | Planificador, revisor | Parcial (modos, no paneles separados) |
 | Derecha | Consumo de recursos | Parcial (solo tokens) |
 | Derecha | Ejercicios, progreso educativo | No implementado |
 | Inferior | Terminal, PowerShell, Bash, procesos, pruebas, problemas | No implementado |
-| Inferior | Logs | Parcial (eventos por ejecución en Historial) |
+| Inferior | Logs y problemas | Parcial (eventos en Historial; consola de la vista previa con errores) |
 | General | Paneles reorganizables, temas | No implementado |
 
 ## 4. Agentes (sección 5)
 
 | Requisito | Estado |
 |---|---|
-| 30 agentes especializados | No implementado: hay 5 perfiles (`coder`, `tutor`, `architect`, `review`, `debug`) |
+| 30 agentes especializados | No implementado: hay 6 perfiles (`builder`, `coder`, `tutor`, `architect`, `review`, `debug`) |
 | Identidad, permisos, presupuesto y memoria por agente | No implementado |
 | Contratos estructurados entre agentes | No implementado |
 | Control de concurrencia entre agentes | No aplica: un solo agente a la vez |
@@ -78,13 +80,14 @@ Ninguna fila está marcada como implementada sin evidencia. La columna "Evidenci
 |---|---|
 | Adaptador Ollama | Implementado |
 | Adaptador OpenAI | Implementado (bloqueado por defecto) |
-| Anthropic, Gemini, DeepSeek, OpenRouter, Groq y otros | No implementado |
+| Adaptador Anthropic (Claude) | Implementado con SDK simulado (bloqueado por defecto; no probado con clave real) |
+| Gemini, DeepSeek, OpenRouter, Groq y otros | No implementado |
 | Registro de capacidades por modelo | No implementado |
 | Router automático entre niveles | No implementado |
 | Caché, compresión, índices, resúmenes incrementales | No implementado |
 | Límites diarios, semanales o mensuales | No implementado |
 | `LOCK_PAID_APIS=true` | Parcial: el bloqueo existe con otro nombre (`VACORE_ALLOW_REMOTE` y `VACORE_ALLOW_PAID`) |
-| Fallback entre proveedores, circuit breakers | No implementado |
+| Fallback entre proveedores, circuit breakers | Parcial (respaldo de Anthropic en el servidor ante rechazos; sin fallback entre proveedores) |
 | Distinción entre consumo medido y estimado | Parcial (solo medido, cuando el proveedor lo informa) |
 
 ## 6. Tutor, aprendizaje y academia (secciones 8 a 13)
@@ -92,9 +95,9 @@ Ninguna fila está marcada como implementada sin evidencia. La columna "Evidenci
 | Requisito | Estado |
 |---|---|
 | Tutor independiente del programador | Parcial (modo, no motor separado) |
-| Niveles de intervención 1 a 5 | No implementado |
-| Explicar código seleccionado | No implementado |
-| Lecciones y ejercicios desde código real | No implementado |
+| Niveles de intervención 1 a 5 | Parcial (3 niveles: observación, explicación, guiado) |
+| Explicar código seleccionado | Parcial (con modelo simulado) |
+| Lecciones y ejercicios desde código real | Parcial (lecciones por ejecución; sin ejercicios) |
 | Academia, cursos, certificados internos | No implementado |
 | Grafo de conocimiento y evaluación | No implementado |
 | Laboratorios aislados | No implementado |
@@ -107,7 +110,7 @@ Ninguna fila está marcada como implementada sin evidencia. La columna "Evidenci
 | Checkpoints persistentes | Parcial (versiones previas y posteriores de cada cambio) |
 | Pausar, reanudar y cancelar tareas | Parcial (cancelar y reintentar; sin pausa) |
 | Límites de intentos, duración y presupuesto | Parcial (una ejecución a la vez; sin límites de intentos) |
-| Sandboxes, procesos supervisados, worktrees | No implementado |
+| Sandboxes, procesos supervisados, worktrees | Parcial (sandbox del navegador para la vista previa; sin procesos ni worktrees) |
 | Conector local con heartbeat y cola | No implementado |
 | Autenticación multiusuario, roles, auditoría | No implementado (monousuario, token de sesión) |
 | Protección contra prompt injection | Parcial (el contenido de archivos se trata como datos; no hay análisis específico) |
@@ -121,26 +124,27 @@ Ninguna fila está marcada como implementada sin evidencia. La columna "Evidenci
 | Git, GitHub, Vercel, Supabase, Docker y otros | No implementado |
 | Administrador MCP | No implementado |
 | Plugins | No implementado |
-| Constructor visual, vibe coding, inspector visual | No implementado |
+| Crear apps desde una descripción | Parcial (apps web estáticas, con aprobación) |
+| Constructor visual, inspector visual | No implementado |
 | Voz, capturas, diagramas | No implementado |
 
 ## 9. Puntuación según la sección 26
 
-Puntuación de **0 a 100**, asignada solo a lo verificado.
+Puntuación de **0 a 100**, asignada solo a lo verificado. En 0.1.0 era 16.
 
 | Área | Máximo | Asignado | Motivo |
 |---|---|---|---|
-| IDE y experiencia de desarrollo | 10 | 2 | Editor de texto, explorador y revisión de diferencias |
-| Inteligencia artificial multimodelo | 10 | 2 | Ollama y OpenAI opcional |
-| Ingeniería autónoma | 15 | 1 | Solo propuesta y aprobación; sin verificación |
+| IDE y experiencia de desarrollo | 10 | 4 | Tres paneles, proyecto nuevo, vista previa con consola, diff; sigue sin Monaco ni terminal (antes 2) |
+| Inteligencia artificial multimodelo | 10 | 3 | Ollama, OpenAI y Claude; Claude sin probar con clave real (antes 2) |
+| Ingeniería autónoma | 15 | 2 | Crear y reparar con errores reales, siempre con aprobación; sin verificación automática (antes 1) |
 | Arquitectura multiagente | 10 | 0 | Un agente a la vez |
-| Tutor inteligente | 15 | 1 | Modo tutor sin funciones pedagógicas |
+| Tutor inteligente | 15 | 4 | Lección estructurada, tres niveles, explicar selección, pregunta de comprobación; sin seguimiento del alumno (antes 1) |
 | Academia y evaluación | 10 | 0 | No existe |
-| Seguridad | 10 | 5 | Loopback, token, validación de rutas, aprobación y rollback, con pruebas |
-| Control de costos | 5 | 1 | Bloqueo de pago y conteo de tokens |
+| Seguridad | 10 | 6 | Lo anterior más vista previa aislada sin red y clave separada, con pruebas (antes 5) |
+| Control de costos | 5 | 1 | Bloqueo de pago y conteo de tokens; sin presupuestos |
 | Integraciones | 5 | 0 | No existen |
-| Operación local y cloud | 5 | 1 | Solo local; sin detección de recursos |
-| Rendimiento y estabilidad | 5 | 1 | Pruebas de integración y reconciliación; sin medición de rendimiento |
-| **Total** | **100** | **16** | |
+| Operación local y cloud | 5 | 1 | Solo local |
+| Rendimiento y estabilidad | 5 | 2 | Pruebas unitarias y recorrido completo en navegador; sin medición de rendimiento (antes 1) |
+| **Total** | **100** | **23** | |
 
-La puntuación es subjetiva en parte, pero cada cifra tiene su motivo en la tabla anterior.
+La puntuación es subjetiva en parte, pero cada cifra tiene su motivo en la tabla anterior. Ninguna subida se basa en pruebas con un modelo real.

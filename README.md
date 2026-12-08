@@ -1,44 +1,74 @@
-# VACORE OS · Engineering Studio 0.1.0
+# VACORE Studio 0.2.0
 
-Primera versión funcional **local-first** para Windows (también ejecutable con Python en Linux/macOS). No contiene el código de los repositorios VACoder e IDE-Tutor-Agent originales, que no se han proporcionado. Implementa sus funciones esenciales de forma nueva: programación asistida y Tutor en un estudio común. No es todavía la plataforma completa de 60 motores.
+Estudio **local-first** para crear aplicaciones web pequeñas a partir de una descripción, verlas funcionar y entender su código. Tiene tres paneles siempre visibles:
+
+1. **Código**: archivos del proyecto, editor y cambios propuestos con su diff.
+2. **Resultado**: la app ejecutándose en una vista previa aislada, con su consola de errores.
+3. **Tutor**: explica qué se hizo, paso a paso, con conceptos y una pregunta para comprobar lo aprendido.
+
+Funciona en Windows, Linux y macOS con Python 3.11 o posterior. No necesita Node, npm, Docker ni paquetes adicionales, salvo el SDK de Claude si decides usarlo. No contiene código de VACoder ni de IDE-Tutor-Agent.
 
 ## Arranque en Windows
 
-1. Extrae el ZIP en `C:\Users\martin\Desktop\VSC\VACORE-MASTER` (o cualquier carpeta de tu elección). Debe quedar una subcarpeta `VACORE-OS`.
-2. Requiere Python 3.11 o posterior. Verifica con `py -3 --version` o `python --version`. Si falta: https://www.python.org/downloads/windows/ .
-3. En la carpeta extraída, haz doble clic en `INICIAR-VACORE.bat`, o abre PowerShell y ejecuta:
-
 ```powershell
 cd "$env:USERPROFILE\Desktop\VSC\VACORE-MASTER\VACORE-OS"
+git pull
 py -3 start.py
 ```
 
-Abre http://127.0.0.1:3015 si el navegador no abre automáticamente. No requiere Node, npm, Docker, base de datos externa ni paquetes Python adicionales. El puerto puede cambiarse con `py -3 start.py --port 3016`. Detén el servidor con Ctrl+C. No ejecutes dos instancias con la misma base de datos.
+También puedes hacer doble clic en `INICIAR-VACORE.bat`. Si el navegador no se abre solo, abre http://127.0.0.1:3015. Para cambiar el puerto, usa `py -3 start.py --port 3016`. Para detenerlo, pulsa Ctrl+C. No ejecutes dos instancias con la misma base de datos.
 
-## IA local
+## Crear tu primera app
 
-El editor, historial, memoria y cambios manuales funcionan sin un modelo. Para usar el agente, instala Ollama desde https://ollama.com/download/windows y descarga un modelo adecuado:
+1. Pulsa **＋ Nuevo proyecto** y ponle un nombre, por ejemplo «Calculadora de propinas». Se crea una carpeta vacía en `%USERPROFILE%\VACORE-Proyectos`. Puedes cambiar esa ubicación con `$env:VACORE_PROJECTS_DIR`.
+2. Escribe qué quieres construir, deja la acción en **Crear proyecto**, elige el modelo y pulsa **Construir**.
+3. El modelo propone archivos (`index.html`, `style.css`, `app.js`). No se escribe nada hasta que pulses **Aplicar todos** o apliques cada cambio después de ver su diff.
+4. El panel **Resultado** muestra la app. Si la consola marca errores, pulsa **Reparar errores**: VACORE envía los errores reales al modelo y este propone una corrección.
+5. El **Tutor** explica cada archivo. Selecciona código en el editor y pulsa **Explicar selección**, o escribe una pregunta. Elige el nivel:
+   - **Observación**
+   - **Explicación**
+   - **Guiado**: te da pistas sin darte la solución completa.
+6. Puedes revertir cualquier cambio aplicado con **Revertir**, siempre que no hayas editado el archivo después.
+
+Las acciones disponibles son Crear proyecto, Modificar, Reparar, Explicar, Arquitecto y Revisar. Las tres últimas no escriben archivos. Para trabajar sobre un proyecto que ya tienes, usa **Abrir carpeta existente**, mejor sobre una copia.
+
+### Límites de la vista previa
+
+- Solo apps web estáticas: HTML, CSS y JavaScript sin módulos. No ejecuta Python, Node, bases de datos ni servidores.
+- Sin red: la app no puede llamar a APIs externas ni a CDNs, ni enviar formularios. Esos intentos aparecen en la consola como bloqueados.
+- Máximo 6 archivos por ejecución, 96 KB por archivo y 48 KB de contexto enviado al modelo.
+
+## Modelo local gratis (Ollama)
+
+Instala Ollama desde https://ollama.com/download/windows y descarga un modelo de código:
 
 ```powershell
 ollama pull qwen2.5-coder:3b
-ollama list
 ```
 
-Mantén Ollama abierto. VACORE busca modelos en 127.0.0.1:11434; pulsa Detectar modelos. El modelo sugerido puede requerir varios GB y su calidad/velocidad depende del equipo. Para mantener el entorno realmente local, desactiva las funciones cloud en Ollama y usa únicamente modelos descargados. VACORE filtra identificadores cloud conocidos, pero no controla la configuración interna de Ollama.
+Mantén Ollama abierto y pulsa el botón ↻ junto a Modelo. Los modelos pequeños (de 1B a 3B) pueden producir apps incompletas o un JSON inválido. Si ocurre, reintenta o usa un modelo mayor, por ejemplo `qwen2.5-coder:7b` si tu equipo lo soporta. Si quieres que todo se quede en tu equipo, desactiva las funciones cloud de Ollama.
 
-## Primer flujo
+## Claude (de pago, bloqueado por defecto)
 
-- Registra una carpeta de proyecto existente (usa una copia de prueba primero).
-- Abre un archivo; marca sus casillas para incluirlo en contexto (máximo 8 archivos/48 KB). El índice de nombres y las notas son opcionales. No se incluyen cambios del editor sin guardar.
-- Elige VACoder, Tutor, Arquitecto, Revisión o Depurador y un modelo local. Describe el objetivo y ejecuta.
-- VACoder y Depurador pueden proponer hasta seis archivos nuevos o reemplazar archivos seleccionados. El modelo devuelve texto y un contrato JSON; no ejecuta comandos. Tutor, Arquitecto y Revisión son de solo lectura.
-- Revisa cada diff y pulsa Aplicar cambio si es adecuado. Cada archivo se aplica por separado. Revertir restaura su versión anterior si no ha sido editado posteriormente. La comprobación sintáctica de Python y JSON no equivale a pruebas funcionales. Las demás extensiones requieren verificación manual.
-- Las ejecuciones, los eventos y notas se guardan en `.vacore/state.sqlite3`. Se conservan versiones previas/posteriores de archivos propuestos. Copia esa carpeta (con la aplicación detenida) si necesitas respaldo. No publiques esa base en Git: puede contener código privado. No contiene claves API por diseño, aunque los archivos seleccionados podrían contenerlas.
-- Una ejecución interrumpida se identifica al reiniciar; puedes reintentar como nueva ejecución con el contexto actual. Cancelar descarta el resultado de la llamada al modelo cuando regrese; no garantiza detener la inferencia ni evitar consumo ya generado.
+VACORE usa Claude Opus 5.5 (`claude-opus-5-5`) con esfuerzo alto. Cada ejecución envía tu objetivo y los archivos de contexto a Anthropic. Los cargos van a tu cuenta de la Claude Console, no a tu suscripción de claude.ai.
 
-## Proveedor remoto opcional (bloqueado por defecto)
+El precio de referencia es de 4 USD por millón de tokens de entrada y 20 USD por millón de tokens de salida. VACORE no calcula el importe ni pone un tope de gasto.
 
-OpenAI Chat Completions con JSON mode es un adaptador opcional; no usa la cuota de ChatGPT Plus. Solo habilítalo si quieres enviar contexto y asumir cargos; no hay límite monetario garantizado. El modelo debe admitir esa interfaz y JSON mode. Configura en una sesión de PowerShell (no guardes claves en el repo):
+```powershell
+py -3 -m pip install anthropic
+ant auth login                      # o define $env:ANTHROPIC_API_KEY en esta sesión
+$env:VACORE_ALLOW_REMOTE = '1'
+$env:VACORE_ALLOW_PAID = '1'
+py -3 start.py
+```
+
+Después elige el proveedor Claude, marca el consentimiento y confirma cada ejecución. Para usar otro modelo, define `$env:VACORE_ANTHROPIC_MODEL`.
+
+Los modelos de respaldo (*fallbacks*) están activados. Si Claude rechaza una petición por seguridad, la API puede repetirla con un modelo alternativo dentro de la misma llamada. El panel Tutor indica qué modelo respondió. VACORE nunca guarda tu clave.
+
+Si Claude Code te avisa de que tu sesión de `/login` está caducando, renuévala antes de seguir. Si no, Claude Code podría pasar a usar este inicio de sesión de la Console y facturar ahí.
+
+### OpenAI (opcional, también bloqueado)
 
 ```powershell
 $env:VACORE_ALLOW_REMOTE = '1'
@@ -48,24 +78,24 @@ $env:VACORE_OPENAI_MODEL = 'ID_DE_MODELO_COMPATIBLE'
 py -3 start.py
 ```
 
-Se requiere también marcar consentimiento y confirmar por ejecución. Solo una ejecución de IA a la vez, 4096 tokens máximos de salida por llamada. El importe monetario no se calcula. Al cerrar la terminal, las variables de esa sesión dejan de existir.
-
-Documentación de interfaces: https://docs.ollama.com/api/chat y https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create .
+No usa la cuota de ChatGPT Plus. Las variables desaparecen al cerrar la terminal.
 
 ## Pruebas
-
-Desde la carpeta del proyecto:
 
 ```powershell
 py -3 -m unittest discover -s tests -v
 ```
 
-Los modelos simulados se usan exclusivamente en pruebas de integración, no en la interfaz operativa. Las pruebas no consumen APIs. El acceso a modelos reales requiere que el usuario configure Ollama o autorice la API. No se ha probado en Windows real; el entorno de construcción es Linux.
+Las pruebas usan modelos simulados y no consumen APIs. Se probó en Linux: pruebas unitarias y un recorrido completo en navegador con un modelo simulado. **No se ha probado en Windows real ni con un modelo real.**
 
-## Seguridad y limitaciones
+## Seguridad
 
-Aplicación monousuario, enlazada a loopback, con token de sesión y comprobación de origen/host. Las rutas se validan y se bloquean enlaces, archivos ocultos, tipos binarios y varios nombres sensibles. No garantiza detección de secretos dentro de código normal, ni aislamiento contra otros procesos locales hostiles. No es un sandbox de procesos o una solución multiusuario. No tiene terminal autónoma, ejecución de proyectos, despliegue ni autoaprobación de cambios. Las escrituras son atómicas por archivo, no por todo el conjunto; existe un mecanismo de reconciliación después de interrupciones. No expongas el puerto por proxy o red pública. Usa copias/Git antes de trabajar sobre archivos importantes.
+- El servidor solo escucha en `127.0.0.1` y usa un token de sesión y comprobación de origen y host.
+- La vista previa corre en un iframe `sandbox` con origen opaco: no puede leer el estudio, su token ni la API.
+  - Usa una clave de vista previa distinta del token.
+  - Usa una CSP sin red (`connect-src 'none'`, `form-action 'none'`).
+- VACORE valida las rutas y bloquea enlaces, archivos ocultos (como `.env`), binarios y nombres sensibles.
+- El modelo nunca ejecuta comandos ni escribe archivos por su cuenta. Cada cambio pasa por un diff y tu aprobación, y se puede revertir.
+- No es un sandbox de procesos ni una solución multiusuario. No expongas el puerto a la red. Usa Git o copias de seguridad.
 
-## Continuar con Codex
-
-Abre VACORE-MASTER en VS Code. Coloca copias separadas de VACoder e IDE-Tutor-Agent junto a esta carpeta. Lee `AGENTS.md` y `docs/ROADMAP.md`; comienza por auditoría de solo lectura. No elimines ni muevas repositorios originales. Mantén el núcleo de revisión y aprobación durante la integración.
+Detalles en `docs/SECURITY.md`. El estado real está en `docs/CURRENT_STATE.md` y `docs/FEATURE_MATRIX.md`.

@@ -1,6 +1,6 @@
 """VACORE local workspace, persistence, policies and staged file changes."""
 from __future__ import annotations
-import ast, difflib, hashlib, json, os, re, sqlite3, stat, tempfile, threading, uuid
+import ast, difflib, hashlib, json, os, re, sqlite3, stat, tempfile, threading, unicodedata, uuid
 from pathlib import Path, PurePosixPath
 from datetime import datetime, timezone
 from contextlib import contextmanager
@@ -13,6 +13,7 @@ BLOCK_EXT = {'.pem','.key','.pfx','.p12','.sqlite','.sqlite3','.db','.kdbx','.ex
 TEXT_EXT = {'.py','.js','.jsx','.ts','.tsx','.mjs','.cjs','.json','.md','.txt','.html','.css','.scss','.yaml','.yml','.toml','.ini','.cfg','.sql','.sh','.ps1','.bat','.cmd','.go','.rs','.java','.cs','.cpp','.c','.h','.hpp','.xml','.svg','.vue','.svelte','.rb','.php','.kt','.swift','.dockerfile','.gitignore','.gitattributes'}
 TEXT_NAMES = {'dockerfile','makefile','readme','license','procfile','gemfile','rakefile','cargo.lock'}
 MODES = {
+ 'builder': ('Crear proyecto desde cero','coding','builder','building'),
  'coder': ('Ingeniería autónoma','coding','engineer','engineering'),
  'tutor': ('Tutor interactivo','education','tutor','pedagogy'),
  'architect': ('Arquitectura','analysis','architect','architecture'),
@@ -20,6 +21,7 @@ MODES = {
  'debug': ('Diagnóstico','coding','debugger','debugging'),
 }
 SKILLS = {
+ 'building': 'Crea una aplicación pequeña, completa y funcional desde cero. Archivos cortos y legibles, comentarios breves en español, sin dependencias externas.',
  'engineering': 'Implementa el cambio mínimo coherente. Conserva contratos y dependencias. Propón pruebas y documenta supuestos.',
  'pedagogy': 'Explica en español con ejemplos, una progresión práctica, preguntas de comprobación y sin modificar archivos.',
  'architecture': 'Identifica límites de módulos, dependencias, riesgos y decisiones arquitectónicas. No edites archivos.',
@@ -28,6 +30,14 @@ SKILLS = {
 }
 class VacoreError(Exception): pass
 class Conflict(VacoreError): pass
+
+def projects_dir():
+    """Folder where new projects are created. Override with VACORE_PROJECTS_DIR."""
+    return Path(os.environ.get('VACORE_PROJECTS_DIR') or Path.home()/'VACORE-Proyectos').expanduser()
+
+def slugify(name):
+    ascii_name=unicodedata.normalize('NFKD',str(name)).encode('ascii','ignore').decode('ascii')
+    return re.sub(r'[^a-z0-9]+','-',ascii_name.lower()).strip('-')[:40].strip('-')
 
 def now(): return datetime.now(timezone.utc).isoformat(timespec='seconds')
 def uid(): return uuid.uuid4().hex
@@ -148,6 +158,16 @@ class Store:
             if old: return dict(old)
             id=uid(); c.execute('INSERT INTO projects VALUES(?,?,?,?)',(id,name,str(w.root),now()))
         return self.project(id)
+    def create_project(self,name):
+        """Create an empty project folder under projects_dir() and register it."""
+        name=str(name).strip()[:80]; slug=slugify(name)
+        if not slug or not safe_name(slug): raise VacoreError('Escribe un nombre de proyecto con letras o números.')
+        base=projects_dir(); base.mkdir(parents=True,exist_ok=True)
+        root=base/slug
+        if is_link(root): raise VacoreError('La ruta del proyecto es un enlace; no se admite.')
+        if root.exists() and (not root.is_dir() or any(root.iterdir())): raise VacoreError('Ya existe una carpeta con ese nombre y no está vacía: '+str(root))
+        root.mkdir(exist_ok=True)
+        return self.add_project(name,root)
     def run(self,id):
         r=self.one('SELECT * FROM runs WHERE id=?',(id,))
         for field in ['request','result']: r[field]=json.loads(r[field]) if r[field] else None

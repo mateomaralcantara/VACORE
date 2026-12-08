@@ -11,6 +11,14 @@
 - Historial, eventos, conteo de tokens cuando disponible, reintento de ejecuciones interrumpidas, reconciliación de escrituras.
 - Pruebas unitarias e integración HTTP y proveedor simulado (solo test).
 
+## Añadido en 0.2.0 (VACORE Studio)
+
+- Crear proyecto desde cero con el modo `builder` (archivos como cambios pendientes).
+- Tres paneles: Código, Resultado (vista previa aislada con consola) y Tutor (lección estructurada).
+- Reparar con los errores reales de la vista previa; explicar una selección; tres niveles de tutor.
+- Adaptador de Claude con SDK oficial, bloqueado por defecto.
+- Detalle en `docs/CURRENT_STATE.md`.
+
 ## Pendiente / no implementado
 
 1. **Auditoría real de los repositorios originales**. Inventario de funciones, pruebas, dependencias, licencias y migración. Integrar los módulos originales para preservar su identidad y funcionalidad.
@@ -30,6 +38,13 @@
   - Bloqueos: decisión sobre la base del proyecto (VACORE o VACoder); licencia de VACoder sin archivo `LICENSE`; presupuesto y proveedores autorizados.
   - Puntuación de la especificación 2.0: 16 de 100 (ver `docs/FEATURE_MATRIX.md`, sección 9).
   - Siguiente fase propuesta: Fase 1, verificación funcional (ejecutar pruebas del proyecto con lista blanca y sin `shell=True`).
+
+- **2026-12-08 · VACORE Studio 0.2.0.** Crear proyectos desde una descripción, vista previa aislada, reparación con errores reales, tutor con lecciones y niveles, adaptador de Claude.
+  - Pruebas: 22 de 22 OK (Python 3.13, Linux). `node --check web/app.js` sin errores. Recorrido en navegador (`scripts/e2e/`, modelo simulado) OK.
+  - Seguridad: vista previa en iframe `sandbox` y directiva CSP `sandbox` (origen opaco también en ventana nueva), sin red, con clave propia distinta del token.
+  - No verificado: Windows real, modelos reales (Ollama o Claude), Python 3.11 y 3.12.
+  - Puntuación de la especificación 2.0: 23 de 100 (antes 16).
+  - Siguiente paso propuesto: probar en Windows con `qwen2.5-coder:3b` y, si se autoriza, con Claude; después, verificación automática tras reparar (volver a cargar la vista previa y comprobar que no hay errores).
 
 ## Criterio de migración
 

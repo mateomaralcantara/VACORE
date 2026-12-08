@@ -36,3 +36,27 @@ Ninguno de los siguientes problemas bloquea el uso actual, pero deben resolverse
 ## Veredicto
 
 La versión 0.1.0 cumple lo que documenta: editor, propuesta revisable, aprobación, revertir y memoria local, con pruebas para la seguridad de rutas, la aprobación y el bloqueo de pago. No cumple la mayor parte de la especificación 2.0. El estado detallado está en `docs/FEATURE_MATRIX.md`.
+
+---
+
+# Verificación de VACORE Studio 0.2.0
+
+Fecha: 2026-12-08. Entorno: contenedor Linux, Python 3.13, Node 22, Chromium con Playwright.
+
+| # | Comprobación | Resultado |
+|---|---|---|
+| 1 | `python3 -m unittest discover -s tests -v` | **22 pruebas, OK** |
+| 2 | `node --check web/app.js` | Sin errores |
+| 3 | Recorrido en navegador `scripts/e2e/` con modelo simulado | **OK**: crear, construir, aplicar, error visible con mensaje real, `fetch` externo bloqueado, reparar, resultado correcto (12.00 y 92.00), iframe aislado, explicar selección, sin errores en el estudio |
+| 4 | Vista previa abierta como página principal | Origen `null`; `fetch('/api/projects')` bloqueado |
+
+## Fallos encontrados y corregidos durante la verificación
+
+1. **Errores sin mensaje.** La consola mostraba solo «Script error.» porque los scripts del proyecto se cargaban entre orígenes distintos dentro del iframe aislado. Ahora se cargan en modo CORS y se ve, por ejemplo, `ReferenceError: actualizr is not defined (app.js:12)`.
+2. **Petición con `path=undefined`.** «Aplicar todos» sin archivo abierto intentaba recargar un archivo inexistente (HTTP 400). Corregido en `afterWrite`.
+
+## Qué no se ha verificado
+
+- 0.2.0 en Windows.
+- Ejecuciones con modelos reales (Ollama, Claude, OpenAI) y la calidad de las apps y lecciones que producen.
+- Navegadores distintos de Chromium.

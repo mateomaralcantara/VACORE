@@ -1,20 +1,58 @@
 """Local single-user HTTP server. No shell or arbitrary process execution."""
 from __future__ import annotations
-import argparse, json, os, secrets, sys, webbrowser, threading
+import argparse, json, os, re, secrets, sys, webbrowser, threading
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlsplit, parse_qs
-from .core import Store, Workspace, VacoreError, Conflict, MODES, SKILLS, validate
+from urllib.parse import urlsplit, parse_qs, unquote
+from .core import Store, Workspace, VacoreError, Conflict, MODES, SKILLS, validate, projects_dir
 from .engine import Engine, models
 from . import __version__
 ROOT=Path(__file__).resolve().parent.parent
 WEB=ROOT/'web'
 
+PREVIEW_TYPES={'.html':'text/html; charset=utf-8','.htm':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8',
+               '.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.txt':'text/plain; charset=utf-8','.md':'text/plain; charset=utf-8'}
+# Injected into previewed HTML: reports errors and console output to the studio (parent window).
+PREVIEW_PROBE='''<script>(function(){var send=function(kind,text){try{parent.postMessage({vacorePreview:true,kind:kind,text:String(text).slice(0,600)},'*');}catch(_){}};
+window.addEventListener('error',function(e){var t=e.target;if(t&&t!==window&&(t.src||t.href)){send('error','No se pudo cargar: '+(t.src||t.href).split('/').pop());return;}send('error',(e.message||'Error')+(e.filename?' ('+e.filename.split('/').pop()+':'+e.lineno+')':''));},true);
+window.addEventListener('unhandledrejection',function(e){var r=e.reason;send('error','Promesa rechazada: '+(r&&r.message?r.message:r));});
+document.addEventListener('securitypolicyviolation',function(e){send('error','Bloqueado por la vista previa (recurso externo o no permitido): '+e.blockedURI);});
+['log','info','warn','error'].forEach(function(k){var o=console[k];console[k]=function(){send(k,Array.prototype.map.call(arguments,function(a){try{return typeof a==='string'?a:JSON.stringify(a);}catch(_){return String(a);}}).join(' '));return o.apply(console,arguments);};});
+window.addEventListener('load',function(){send('ready','Página cargada');});})();</script>'''
+EMPTY_PREVIEW='<!doctype html><meta charset="utf-8"><body style="font:15px system-ui;color:#555;padding:24px">{}</body>'
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self,fmt,*args): pass  # Never log URLs or request bodies containing paths/code.
     def send(self,status,body,ctype='application/json; charset=utf-8'):
         if not isinstance(body,bytes): body=json.dumps(body,ensure_ascii=False).encode('utf-8')
-        self.send_response(status); self.send_header('Content-Type',ctype); self.send_header('Content-Length',str(len(body))); self.send_header('Cache-Control','no-store'); self.send_header('X-Content-Type-Options','nosniff'); self.send_header('X-Frame-Options','DENY'); self.send_header('Referrer-Policy','no-referrer'); self.send_header('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"); self.end_headers(); self.wfile.write(body)
+        self.send_response(status); self.send_header('Content-Type',ctype); self.send_header('Content-Length',str(len(body))); self.send_header('Cache-Control','no-store'); self.send_header('X-Content-Type-Options','nosniff'); self.send_header('X-Frame-Options','DENY'); self.send_header('Referrer-Policy','no-referrer'); self.send_header('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; frame-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"); self.end_headers(); self.wfile.write(body)
+    def send_preview(self,status,body,ctype):
+        # Generated code runs in a sandboxed iframe: no network, no forms, framed only by the studio.
+        origin=f'http://127.0.0.1:{self.server.server_port}'
+        csp=(f"default-src 'none'; script-src {origin} 'unsafe-inline'; style-src {origin} 'unsafe-inline'; img-src {origin} data: blob:; font-src {origin} data:; "
+             f"media-src {origin} data: blob:; connect-src 'none'; form-action 'none'; frame-ancestors {origin}; base-uri 'none'; sandbox allow-scripts allow-modals")
+        self.send_response(status); self.send_header('Content-Type',ctype); self.send_header('Content-Length',str(len(body))); self.send_header('Cache-Control','no-store'); self.send_header('X-Content-Type-Options','nosniff'); self.send_header('Referrer-Policy','no-referrer'); self.send_header('Content-Security-Policy',csp)
+        # The sandboxed frame has an opaque origin: CORS lets it load project scripts with readable error messages.
+        # Only reachable with the secret preview key; no credentials are involved.
+        self.send_header('Access-Control-Allow-Origin','*'); self.end_headers(); self.wfile.write(body)
+    def preview(self,parts):
+        # /preview/<preview_key>/<project_id>/<path...>
+        if len(parts)<3 or not secrets.compare_digest(parts[1],self.server.preview_key): return self.send_preview(404,EMPTY_PREVIEW.format('Vista previa no disponible.').encode(),'text/html; charset=utf-8')
+        try: p=self.server.store.project(parts[2])
+        except VacoreError: return self.send_preview(404,EMPTY_PREVIEW.format('Proyecto no encontrado.').encode(),'text/html; charset=utf-8')
+        rel='/'.join(unquote(x) for x in parts[3:] if x) or 'index.html'
+        try:
+            f=Workspace(p['root']).read(rel)
+        except (VacoreError,OSError):
+            message='Este proyecto todavía no tiene index.html.' if rel=='index.html' else 'Archivo no disponible en la vista previa: '+rel
+            return self.send_preview(404,EMPTY_PREVIEW.format(message).encode(),'text/html; charset=utf-8')
+        ext=os.path.splitext(rel)[1].casefold(); ctype=PREVIEW_TYPES.get(ext,'text/plain; charset=utf-8'); body=f['content']
+        if ext in ('.html','.htm'):
+            # Load project scripts in CORS mode so runtime errors keep their message (not just "Script error.").
+            body=re.sub(r'<script\b(?![^>]*\bcrossorigin\b)(?=[^>]*\bsrc\s*=)',r'<script crossorigin="anonymous"',body,flags=re.I)
+            m=re.search(r'<head[^>]*>',body,re.I)
+            body=body[:m.end()]+PREVIEW_PROBE+body[m.end():] if m else PREVIEW_PROBE+body
+        return self.send_preview(200,body.encode('utf-8'),ctype)
     def body(self):
         if self.headers.get('Content-Type','').split(';')[0]!='application/json': raise VacoreError('Se requiere JSON.')
         size=int(self.headers.get('Content-Length','0'))
@@ -28,14 +66,16 @@ class Handler(BaseHTTPRequestHandler):
         u=urlsplit(self.path); path=u.path; q=parse_qs(u.query); s=self.server.store; e=self.server.engine
         if method=='GET' and path in ('/','/app.js','/style.css'):
             name={'/':'index.html','/app.js':'app.js','/style.css':'style.css'}[path]; data=(WEB/name).read_text(encoding='utf-8')
-            if path=='/': data=data.replace('__VACORE_TOKEN__',self.server.token)
+            if path=='/': data=data.replace('__VACORE_TOKEN__',self.server.token).replace('__VACORE_PREVIEW__',self.server.preview_key)
             return self.send(200,data.encode(),{'/':'text/html; charset=utf-8','/app.js':'text/javascript; charset=utf-8','/style.css':'text/css; charset=utf-8'}[path])
+        if method=='GET' and path.startswith('/preview/'): return self.preview(path.strip('/').split('/'))
         if self.headers.get('X-Vacore-Token')!=self.server.token: return self.send(403,{'error':'Sesión local inválida. Recarga la página.'})
         if method=='POST' and self.headers.get('Origin')!=f'http://{host}': return self.send(403,{'error':'Origen no autorizado.'})
         b=self.body() if method=='POST' else {}; parts=path.strip('/').split('/')
-        if path=='/api/health' and method=='GET': return self.send(200,{'ready':True,'version':__version__,'local_only':True})
-        if path=='/api/catalog' and method=='GET': return self.send(200,{'modes':MODES,'skills':SKILLS,'tools':['workspace.read','workspace.tree','stage.diff','stage.apply','stage.rollback','syntax.check'],'max_concurrent':1})
+        if path=='/api/health' and method=='GET': return self.send(200,{'ready':True,'version':__version__,'local_only':True,'projects_dir':str(projects_dir())})
+        if path=='/api/catalog' and method=='GET': return self.send(200,{'modes':MODES,'skills':SKILLS,'tools':['workspace.read','workspace.tree','stage.diff','stage.apply','stage.rollback','syntax.check','preview.sandbox'],'max_concurrent':1})
         if path=='/api/models' and method=='GET': return self.send(200,models())
+        if path=='/api/projects/new' and method=='POST': return self.send(201,s.create_project(b.get('name','')))
         if path=='/api/projects':
             if method=='GET': return self.send(200,s.rows('SELECT * FROM projects ORDER BY created DESC'))
             return self.send(201,s.add_project(b.get('name',''),b['path']))
@@ -80,7 +120,7 @@ class Handler(BaseHTTPRequestHandler):
 class Server(ThreadingHTTPServer):
     daemon_threads=True
     def __init__(self,port,store):
-        super().__init__(('127.0.0.1',port),Handler); self.store=store; self.engine=Engine(store); self.token=secrets.token_hex(32)
+        super().__init__(('127.0.0.1',port),Handler); self.store=store; self.engine=Engine(store); self.token=secrets.token_hex(32); self.preview_key=secrets.token_hex(16)
 
 def main():
     parser=argparse.ArgumentParser(description='VACORE OS local'); parser.add_argument('--port',type=int,default=3015); parser.add_argument('--no-browser',action='store_true'); parser.add_argument('--data',default=str(ROOT/'.vacore'/'state.sqlite3')); args=parser.parse_args()

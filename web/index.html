@@ -1,17 +1,145 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="vacore-token" content="__VACORE_TOKEN__"><title>VACORE OS — Engineering Studio</title><link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script></head><body>
-<header><div class="brand"><div class="mark">V</div><div><strong>VACORE<span> OS</span></strong><small>ENGINEERING STUDIO / 0.1.0</small></div></div><div class="header-status"><span class="pill" id="health">Conectando</span><span class="pill" id="lock">APIs de pago bloqueadas</span></div></header>
-<nav><button class="tab active" data-view="studio">Estudio</button><button class="tab" data-view="control">Harness & agentes</button><button class="tab" data-view="memory">Memoria</button><button class="tab" data-view="history">Historial</button><button class="tab" data-view="settings">Configuración</button></nav>
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="vacore-token" content="__VACORE_TOKEN__">
+<meta name="vacore-preview" content="__VACORE_PREVIEW__">
+<title>VACORE Studio</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<header>
+  <div class="brand"><div class="mark">V</div><div><strong>VACORE<span> Studio</span></strong><small>CREAR · VER · APRENDER</small></div></div>
+  <nav>
+    <button class="tab active" data-view="studio">Estudio</button>
+    <button class="tab" data-view="history">Historial</button>
+    <button class="tab" data-view="memory">Memoria</button>
+    <button class="tab" data-view="settings">Configuración</button>
+  </nav>
+  <div class="header-status"><span class="pill" id="health">Conectando</span><span class="pill" id="lock">APIs de pago bloqueadas</span></div>
+</header>
 <div id="notice" role="status" aria-live="polite"></div>
-<section class="projectbar"><div><label for="project">PROYECTO ACTIVO</label><select id="project"><option value="">Seleccionar proyecto</option></select></div><button id="addProject" class="secondary">＋ Registrar carpeta</button><span id="root" class="muted path"></span></section>
+
+<section class="projectbar">
+  <label for="project" class="inline">Proyecto</label>
+  <select id="project"><option value="">Seleccionar proyecto</option></select>
+  <button id="newProject" class="primary">＋ Nuevo proyecto</button>
+  <button id="addProject" class="secondary">Abrir carpeta existente</button>
+  <span id="root" class="muted path"></span>
+</section>
+
 <main>
-<section id="studio" class="view active"><div class="workspace"><aside class="panel files"><div class="panel-heading"><h2>Explorador</h2><button id="refreshTree" class="iconbtn" title="Actualizar">↻</button></div><p class="muted tiny">Marca hasta 8 archivos para contexto. Pulsa un nombre para editar.</p><input id="filter" placeholder="Filtrar archivos" aria-label="Filtrar archivos"><div id="tree" class="tree empty">Registra una carpeta para empezar.</div><div class="panel-foot" id="selected">0 archivos seleccionados</div></aside>
-<section class="panel editor-panel"><div class="panel-heading"><h2 id="fileName">Editor de código</h2><span class="pill dim" id="fileState">Sin archivo</span></div><div class="editor-tools"><button id="newFile" class="secondary">＋ Archivo</button><button id="checkFile" class="secondary" disabled>Validar archivo guardado</button><button id="stageFile" class="primary" disabled>Preparar edición</button></div><textarea id="editor" spellcheck="false" placeholder="Abre un archivo desde el explorador. Las ediciones se preparan como cambios revisables; no se guardan hasta que las apruebes." aria-label="Editor de código" disabled></textarea><div class="panel-foot" id="editorStatus">Edición local · UTF-8 · cambios bajo aprobación</div></section>
-<aside class="panel assistant"><div class="panel-heading"><h2>Asistente de ingeniería</h2><span class="pill dim">IA</span></div><div class="assistant-body"><label for="mode">MODO DE TRABAJO</label><select id="mode"><option value="coder">VACoder · Programación</option><option value="tutor">IDE-Tutor · Aprendizaje</option><option value="architect">Arquitecto</option><option value="review">Revisión</option><option value="debug">Depurador</option></select><div class="two"><div><label for="provider">PROVEEDOR</label><select id="provider"><option value="ollama">Ollama local</option><option value="openai">OpenAI API</option></select></div><div><label for="model">MODELO</label><select id="model"><option value="">Detectar modelos</option></select></div></div><button id="detect" class="secondary">↻ Detectar modelos</button><label for="objective">OBJETIVO</label><textarea id="objective" rows="5" placeholder="Describe el cambio, explicación o diagnóstico que necesitas…"></textarea><label class="check"><input id="includeTree" type="checkbox" checked> Incluir índice de nombres de archivos</label><label class="check"><input id="includeMemory" type="checkbox"> Incluir últimas notas del proyecto</label><label class="check" id="remoteLabel" hidden><input id="consent" type="checkbox"> Autorizo enviar el contexto a OpenAI y posibles cargos API</label><div class="actions"><button id="run" class="primary">Ejecutar agente</button><button id="cancel" class="secondary" disabled>Cancelar</button></div><p id="modelHelp" class="muted tiny"></p><div id="runSummary" class="answer empty">Las respuestas, planes y cambios aparecerán aquí.</div></div></aside></div>
-<section class="panel changes-panel"><div class="panel-heading"><h2>Revisión y verificación de cambios</h2><span class="pill dim" id="runState">Sin ejecución</span></div><div class="review-grid"><div id="changes" class="empty">No hay cambios preparados.</div><div><div id="diffInfo" class="muted">Selecciona un cambio para revisar la diferencia.</div><pre id="diff" class="diff"></pre><div class="actions"><button id="apply" class="primary" disabled>Aplicar cambio</button><button id="rollback" class="secondary" disabled>Revertir cambio</button><button id="reconcile" class="secondary" disabled>Reconciliar</button></div></div></div><details><summary>Eventos de ejecución</summary><pre id="events"></pre></details></section></section>
-<section id="control" class="view"><div class="section-title"><div><div class="eyebrow">CONTROL PLANE</div><h1>Harness y familias agénticas</h1><p class="muted">Perfiles reales del motor local. Una ejecución de IA simultánea.</p></div></div><div class="flow"><div>Objetivo</div><b>→</b><div>Selector de perfil</div><b>→</b><div>Modelo + Skill</div><b>→</b><div>Propuesta</div><b>→</b><div>Revisión humana</div></div><div id="catalog" class="cards"></div><section class="panel padded"><h2>Herramientas autorizadas</h2><div id="tools" class="tags"></div><p class="muted">No hay shell autónomo ni ejecución de código generado. El aislamiento es por rutas y aprobación, no una sandbox de procesos.</p></section></section>
-<section id="memory" class="view"><div class="section-title"><div><div class="eyebrow">KNOWLEDGE ENGINE</div><h1>Memoria de proyecto</h1><p class="muted">Notas persistentes con origen y fecha; inclusión opcional en el contexto.</p></div></div><div class="panel padded"><label for="note">NUEVA NOTA</label><textarea id="note" rows="4" placeholder="Decisión de arquitectura, procedimiento, error resuelto…"></textarea><button id="saveNote" class="primary">Guardar nota</button><div id="notes"></div></div></section>
-<section id="history" class="view"><div class="section-title"><div><div class="eyebrow">AGENTOPS</div><h1>Historial de ejecuciones</h1><p class="muted">Consulta objetivos, estados, eventos, respuestas y propuestas conservadas.</p></div><button id="refreshHistory" class="secondary">Actualizar</button></div><div id="historyList" class="panel padded empty">Selecciona un proyecto.</div></section>
-<section id="settings" class="view"><div class="section-title"><div><div class="eyebrow">SYSTEM</div><h1>Configuración local</h1></div></div><div class="cards"><div class="panel padded"><h2>Ollama</h2><p>VACORE busca modelos instalados en <code>127.0.0.1:11434</code>. No descarga modelos automáticamente.</p><p>Instala Ollama y ejecuta, por ejemplo:</p><pre>ollama pull qwen2.5-coder:3b</pre><button id="detectSettings" class="secondary">Comprobar proveedor</button><pre id="providerStatus"></pre></div><div class="panel padded"><h2>Seguridad y costos</h2><p>Modo local predeterminado. OpenAI API exige dos variables de autorización, una clave y consentimiento por ejecución. No usa tu suscripción ChatGPT como API.</p><p>La aplicación no calcula importes monetarios; registra tokens cuando el proveedor los informa. No existe un límite monetario garantizado para API remota.</p></div><div class="panel padded"><h2>Alcance de esta versión</h2><p>Editor de texto, agentes por perfil, Skills integradas, contexto seleccionado, propuesta JSON, diff, aprobación, rollback y memoria SQLite.</p><p>Integración del código histórico VACoder/Tutor, multiagente paralelo, fábrica de agentes, terminal aislada, despliegue y benchmarks externos aún no implementados.</p></div></div></section>
-</main><footer>VACORE OS · Local-first · v0.1.0 <span>Programar / Aprender / Verificar</span></footer>
-<dialog id="projectDialog"><form id="projectForm"><h2>Registrar proyecto local</h2><p class="muted">Elige una carpeta existente de código. No se copia ni modifica al registrar.</p><label for="projectPath">RUTA ABSOLUTA</label><input id="projectPath" required placeholder="C:\Users\...\VACORE-OS"><label for="projectName">NOMBRE (OPCIONAL)</label><input id="projectName" placeholder="VACORE"><div class="actions"><button type="submit" class="primary">Registrar</button><button type="button" id="closeDialog" class="secondary">Cancelar</button></div></form></dialog>
-</body></html>
+<section id="studio" class="view active">
+  <section class="commandbar panel">
+    <div class="command-main">
+      <label for="objective">¿Qué quieres construir o cambiar?</label>
+      <textarea id="objective" rows="2" placeholder="Ej.: Una calculadora de propinas con un campo para el total, otro para el porcentaje y el resultado en grande."></textarea>
+    </div>
+    <div class="command-options">
+      <div><label for="mode">Acción</label>
+        <select id="mode">
+          <option value="builder">Crear proyecto</option>
+          <option value="coder">Modificar</option>
+          <option value="debug">Reparar</option>
+          <option value="tutor">Explicar</option>
+          <option value="architect">Arquitecto</option>
+          <option value="review">Revisar</option>
+        </select></div>
+      <div><label for="provider">Proveedor</label>
+        <select id="provider"><option value="ollama">Ollama (local, gratis)</option><option value="anthropic">Claude (API, de pago)</option><option value="openai">OpenAI (API, de pago)</option></select></div>
+      <div><label for="model">Modelo</label><div class="row"><select id="model"><option value="">Detectar modelos</option></select><button id="detect" class="iconbtn" title="Detectar modelos">↻</button></div></div>
+      <div><label for="tutorLevel">Tutor</label>
+        <select id="tutorLevel"><option value="observacion">Observación</option><option value="explicacion" selected>Explicación</option><option value="guiado">Guiado (pistas)</option></select></div>
+    </div>
+    <div class="command-actions">
+      <button id="run" class="primary big">Construir</button>
+      <button id="cancel" class="secondary" disabled>Cancelar</button>
+      <span class="pill dim" id="runState">Sin ejecución</span>
+    </div>
+    <label class="check" id="remoteLabel" hidden><input id="consent" type="checkbox"> Autorizo enviar el encargo y los archivos del proyecto a este proveedor de pago, con posibles cargos.</label>
+  </section>
+
+  <div class="workspace">
+    <!-- PANEL 1: CÓDIGO -->
+    <section class="panel column" aria-labelledby="codeTitle">
+      <div class="panel-heading"><h2 id="codeTitle">1 · Código</h2><button id="refreshTree" class="iconbtn" title="Actualizar archivos">↻</button></div>
+      <div class="files">
+        <input id="filter" placeholder="Filtrar archivos" aria-label="Filtrar archivos">
+        <div id="tree" class="tree empty">Crea o abre un proyecto para empezar.</div>
+        <div class="panel-foot" id="selected">Contexto automático</div>
+      </div>
+      <div class="editor-head"><span id="fileName">Sin archivo abierto</span><span class="pill dim" id="fileState">—</span></div>
+      <textarea id="editor" spellcheck="false" placeholder="Abre un archivo para verlo. Tus ediciones se guardan como cambios que tú apruebas." aria-label="Editor de código" disabled></textarea>
+      <div class="toolbar">
+        <button id="newFile" class="secondary">＋ Archivo</button>
+        <button id="stageFile" class="secondary" disabled>Guardar como cambio</button>
+        <button id="explainSel" class="secondary" disabled title="Selecciona líneas en el editor y pulsa aquí">Explicar selección</button>
+      </div>
+      <div class="changes">
+        <div class="subhead"><h3>Cambios propuestos</h3><button id="applyAll" class="primary" disabled>Aplicar todos</button></div>
+        <div id="changes" class="empty">No hay cambios preparados.</div>
+        <div id="diffInfo" class="muted tiny"></div>
+        <pre id="diff" class="diff" hidden></pre>
+        <div class="toolbar"><button id="apply" class="primary" disabled>Aplicar</button><button id="rollback" class="secondary" disabled>Revertir</button><button id="reconcile" class="secondary" disabled>Reconciliar</button></div>
+      </div>
+    </section>
+
+    <!-- PANEL 2: RESULTADO -->
+    <section class="panel column" aria-labelledby="resultTitle">
+      <div class="panel-heading"><h2 id="resultTitle">2 · Resultado</h2>
+        <div class="toolbar tight"><button id="refreshPreview" class="secondary">▶ Ejecutar</button><button id="openPreview" class="secondary" title="Abrir la vista previa en otra pestaña">↗</button><button id="repair" class="danger" disabled>Reparar errores</button></div>
+      </div>
+      <div class="preview-wrap"><iframe id="preview" title="Vista previa del proyecto" sandbox="allow-scripts allow-modals"></iframe></div>
+      <div class="subhead"><h3>Consola</h3><span class="pill dim" id="consoleCount">0 errores</span></div>
+      <div id="console" class="console empty">Pulsa ▶ Ejecutar para ver el proyecto funcionando.</div>
+    </section>
+
+    <!-- PANEL 3: TUTOR -->
+    <section class="panel column" aria-labelledby="tutorTitle">
+      <div class="panel-heading"><h2 id="tutorTitle">3 · Tutor</h2><span class="pill dim" id="usage">—</span></div>
+      <div id="lesson" class="lesson empty">Aquí el tutor te explicará, en lenguaje sencillo, qué hizo el código y por qué.</div>
+      <div class="ask">
+        <label for="question">Pregúntale al tutor</label>
+        <textarea id="question" rows="2" placeholder="Ej.: ¿Qué hace la función calcular? ¿Por qué se usa addEventListener?"></textarea>
+        <button id="ask" class="secondary">Preguntar</button>
+      </div>
+    </section>
+  </div>
+  <details class="events"><summary>Eventos de la ejecución</summary><pre id="events"></pre></details>
+</section>
+
+<section id="history" class="view">
+  <div class="section-title"><div><h1>Historial de ejecuciones</h1><p class="muted">Encargos, estados, respuestas y cambios conservados.</p></div><button id="refreshHistory" class="secondary">Actualizar</button></div>
+  <div id="historyList" class="panel padded empty">Selecciona un proyecto.</div>
+</section>
+
+<section id="memory" class="view">
+  <div class="section-title"><div><h1>Memoria del proyecto</h1><p class="muted">Notas que puedes incluir como contexto: decisiones, convenciones, errores resueltos.</p></div></div>
+  <div class="panel padded"><label for="note">Nueva nota</label><textarea id="note" rows="4"></textarea><div class="toolbar"><button id="saveNote" class="primary">Guardar nota</button><label class="check"><input id="includeMemory" type="checkbox"> Incluir las últimas notas en cada encargo</label></div><div id="notes"></div></div>
+</section>
+
+<section id="settings" class="view">
+  <div class="section-title"><div><h1>Configuración</h1></div></div>
+  <div class="cards">
+    <div class="panel padded"><h2>Proyectos nuevos</h2><p>Se crean en:</p><pre id="projectsDir">—</pre><p class="muted">Cámbialo antes de arrancar con <code>$env:VACORE_PROJECTS_DIR = 'C:\ruta'</code>.</p></div>
+    <div class="panel padded"><h2>Ollama (gratis, en tu PC)</h2><p>VACORE busca modelos en <code>127.0.0.1:11434</code>. Para código se recomienda:</p><pre>ollama pull qwen2.5-coder:3b</pre></div>
+    <div class="panel padded"><h2>Claude (de pago)</h2><p>Bloqueado por defecto. Para activarlo, en PowerShell, antes de arrancar:</p>
+<pre>py -3 -m pip install anthropic
+ant auth login
+$env:VACORE_ALLOW_REMOTE = '1'
+$env:VACORE_ALLOW_PAID = '1'
+py -3 start.py</pre>
+      <p class="muted">En vez de <code>ant auth login</code> puedes definir <code>$env:ANTHROPIC_API_KEY</code>. Modelo por defecto: <code>claude-opus-5-5</code> (cámbialo con <code>VACORE_ANTHROPIC_MODEL</code>). Cada encargo pide tu confirmación. VACORE no calcula importes: revisa tu consumo en la consola de Anthropic.</p></div>
+    <div class="panel padded"><h2>Seguridad</h2><p>El código generado se ejecuta en un iframe aislado: sin acceso a internet, a tus archivos ni a VACORE. Nada se escribe en disco sin tu aprobación. Esta versión solo previsualiza proyectos web (HTML, CSS y JavaScript).</p></div>
+  </div>
+  <div class="panel padded"><h2>Estado de proveedores</h2><button id="detectSettings" class="secondary">Comprobar</button><pre id="providerStatus"></pre></div>
+</section>
+</main>
+<footer>VACORE Studio · local-first · <span id="version">v—</span></footer>
+
+<dialog id="newDialog"><form id="newForm"><h2>Nuevo proyecto</h2><p class="muted">Se creará una carpeta vacía en <span id="newDir">tu carpeta de proyectos</span>.</p><label for="newName">Nombre</label><input id="newName" required maxlength="80" placeholder="Calculadora de propinas"><div class="toolbar"><button type="submit" class="primary">Crear</button><button type="button" id="closeNew" class="secondary">Cancelar</button></div></form></dialog>
+<dialog id="projectDialog"><form id="projectForm"><h2>Abrir carpeta existente</h2><p class="muted">Se registra sin copiar ni modificar nada.</p><label for="projectPath">Ruta absoluta</label><input id="projectPath" required placeholder="C:\Users\...\mi-proyecto"><label for="projectName">Nombre (opcional)</label><input id="projectName"><div class="toolbar"><button type="submit" class="primary">Abrir</button><button type="button" id="closeDialog" class="secondary">Cancelar</button></div></form></dialog>
+</body>
+</html>

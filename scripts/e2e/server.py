@@ -1,0 +1,67 @@
+"""Start VACORE Studio with a scripted fake model, for browser end-to-end checks only."""
+import json, os, sys, tempfile
+from pathlib import Path
+
+repo = sys.argv[1]; port = int(sys.argv[2]); work = Path(tempfile.mkdtemp(prefix='vacore-e2e-'))
+os.environ['VACORE_PROJECTS_DIR'] = str(work / 'proyectos')
+sys.path.insert(0, repo)
+from vacore import server as srv_mod
+from vacore.core import Store
+from vacore.engine import Engine
+
+INDEX = '''<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Propinas</title><link rel="stylesheet" href="style.css"></head>
+<body><main><h1>Calculadora de propinas</h1>
+<label>Total <input id="total" type="number" value="50"></label>
+<label>Propina % <input id="pct" type="number" value="10"></label>
+<p class="res">Propina: <strong id="propina">—</strong></p>
+<p class="res">Total a pagar: <strong id="pagar">—</strong></p></main>
+<script src="app.js"></script></body></html>'''
+CSS = 'body{font-family:system-ui;background:#f4f7fb;margin:0}main{max-width:360px;margin:40px auto;background:#fff;padding:24px;border-radius:12px;box-shadow:0 4px 20px #0001}label{display:block;margin:10px 0}input{width:100%;padding:8px;font-size:16px}.res{font-size:18px}strong{color:#1b6ef3}'
+APP_BUG = '''// Calcula la propina cada vez que cambian los campos.
+function actualizar() {
+  const total = Number(document.getElementById('total').value);
+  const pct = Number(document.getElementById('pct').value);
+  const propina = total * pct / 100;
+  document.getElementById('propina').textContent = propina.toFixed(2);
+  document.getElementById('pagar').textContent = (total + propina).toFixed(2);
+}
+document.getElementById('total').addEventListener('input', actualizar);
+document.getElementById('pct').addEventListener('input', actualizar);
+fetch('https://example.com/tasas').catch(() => console.warn('Sin conexión externa'));
+actualizr();
+'''
+APP_FIXED = APP_BUG.replace("fetch('https://example.com/tasas').catch(() => console.warn('Sin conexión externa'));\n", '').replace('actualizr();', 'actualizar();')
+
+def fake(provider, model, messages, consent):
+    data = json.loads(messages[1]['content'])
+    mode_builder = 'desde cero' in messages[0]['content']
+    if data.get('selection'):
+        return {'answer': 'Te explico el fragmento seleccionado.', 'plan': [], 'changes': [],
+                'lesson': {'summary': 'Seleccionaste: ' + data['selection']['text'][:40],
+                           'steps': [{'path': data['selection']['path'], 'what': 'addEventListener conecta un evento con una función.', 'why': 'Así el resultado se recalcula al escribir.'}],
+                           'concepts': [{'name': 'Evento', 'explanation': 'Algo que ocurre en la página, como escribir en un campo.'}],
+                           'check_question': '¿Qué pasaría si quitas la línea addEventListener?'}}, {'input_tokens': 300, 'output_tokens': 120, 'cost_usd': None}
+    if data.get('runtime_errors'):
+        return {'answer': f"Recibí {len(data['runtime_errors'])} error(es) de la vista previa y los corregí.", 'plan': ['Corregir el nombre de la función', 'Quitar la llamada externa'],
+                'changes': [{'path': 'app.js', 'content': APP_FIXED}],
+                'lesson': {'summary': 'El error era un nombre mal escrito: actualizr en vez de actualizar.',
+                           'steps': [{'path': 'app.js', 'what': 'Se corrigió la llamada a actualizar().', 'why': 'JavaScript no encuentra funciones con nombres mal escritos (ReferenceError).'}],
+                           'concepts': [{'name': 'ReferenceError', 'explanation': 'Error que aparece cuando usas un nombre que no existe.'}],
+                           'check_question': '¿Por qué el navegador dijo que actualizr no está definida?'}}, {'input_tokens': 900, 'output_tokens': 400, 'cost_usd': None}
+    if mode_builder:
+        return {'answer': 'Creé una calculadora de propinas con tres archivos.', 'plan': ['Estructura en index.html', 'Estilos en style.css', 'Lógica en app.js'],
+                'changes': [{'path': 'index.html', 'content': INDEX}, {'path': 'style.css', 'content': CSS}, {'path': 'app.js', 'content': APP_BUG}],
+                'lesson': {'summary': 'La página tiene dos campos y muestra la propina y el total.',
+                           'steps': [{'path': 'index.html', 'what': 'Define los campos y dónde se muestra el resultado.', 'why': 'HTML describe la estructura de la página.'},
+                                     {'path': 'app.js', 'what': 'Calcula la propina al escribir.', 'why': 'JavaScript reacciona a lo que hace el usuario.'}],
+                           'concepts': [{'name': 'DOM', 'explanation': 'La página vista como un árbol de elementos que JavaScript puede leer y cambiar.'}],
+                           'check_question': '¿Qué archivo cambiarías para poner los números en verde?'}}, {'input_tokens': 700, 'output_tokens': 1500, 'cost_usd': None}
+    return {'answer': 'Sin cambios.', 'plan': [], 'changes': []}, {}
+
+srv_mod.models = lambda: {'ollama': {'available': True, 'models': ['qwen2.5-coder:3b']}, 'openai': {'available': False, 'model': '', 'paid': True},
+                          'anthropic': {'available': False, 'model': 'claude-opus-5-5', 'sdk_installed': False, 'paid': True}, 'paid_locked': True}
+server = srv_mod.Server(port, Store(work / 'state.sqlite3'))
+server.engine = Engine(server.store, fake)
+print('ready', flush=True)
+server.serve_forever()

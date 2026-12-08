@@ -1,19 +1,24 @@
 # Arquitectura
 
-## Arquitectura actual (0.1.0, verificada)
+## Arquitectura actual (0.2.0, verificada en Linux)
 
 ```
 Navegador (127.0.0.1:3015)
-  index.html · app.js · style.css        (sin frameworks, sin build)
+  Estudio: index.html · app.js · style.css      (sin frameworks, sin build)
+  ├── Panel Código     árbol, editor, cambios y diff
+  ├── Panel Resultado  iframe sandbox ──► /preview/{clave}/{proyecto}/…  (origen opaco, sin red)
+  │                    └── postMessage: errores y consola ──► Estudio
+  └── Panel Tutor      lección estructurada, niveles, preguntas
         │  HTTP JSON + token de sesión + comprobación de Origin/Host
         ▼
-vacore/server.py   ThreadingHTTPServer, enrutamiento manual, cabeceras de seguridad
-        │
-        ├── vacore/engine.py   Engine: una ejecución a la vez; adaptadores Ollama/OpenAI
-        │                      Contrato JSON de respuesta; propuestas de cambio
+vacore/server.py   ThreadingHTTPServer, enrutamiento manual, cabeceras de seguridad,
+        │          vista previa con CSP sin red y sonda de errores inyectada
+        ├── vacore/engine.py   Engine: una ejecución a la vez; adaptadores Ollama/OpenAI/Claude
+        │                      Contrato JSON (answer, plan, changes, lesson); errores y selección
         │
         └── vacore/core.py     Workspace: rutas seguras, lectura, árbol, escritura atómica
-                               Store: SQLite (projects, runs, events, changes, memory)
+                               Store: SQLite (projects, runs, events, changes, memory),
+                               creación de proyectos nuevos
                                validate(): sintaxis Python y JSON
 ```
 
@@ -22,7 +27,8 @@ Principios que el código ya respeta:
 - **Loopback únicamente.** El servidor escucha en `127.0.0.1`.
 - **Sin ejecución de procesos.** No hay `subprocess` ni terminal.
 - **Aprobación previa.** Todo cambio pasa por `stage` antes de tocar disco.
-- **Pago bloqueado por defecto.** El adaptador remoto exige dos variables de entorno, una clave y consentimiento por ejecución.
+- **Pago bloqueado por defecto.** Los adaptadores remotos (OpenAI y Claude) exigen dos variables de entorno, credenciales y consentimiento por ejecución.
+- **Código generado aislado.** La vista previa corre con origen opaco y sin red; no puede usar el token ni la API.
 
 ## Arquitectura objetivo
 
