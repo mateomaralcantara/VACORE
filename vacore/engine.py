@@ -1,10 +1,13 @@
 """Model adapters and bounded, review-first agent harness."""
 import os, json, threading, urllib.request, urllib.error, time
 from .core import Workspace, MODES, SKILLS, MAX_CONTEXT, VacoreError
+from . import providers as P, router
+from .providers import ProviderError, COMPAT, REMOTE_IDS
 
 DEFAULT_CLAUDE_MODEL = 'claude-opus-5-5'
 EDIT_MODES = ('builder', 'coder', 'debug')
-PROVIDERS = ('ollama', 'openai', 'anthropic')
+PROVIDERS = ('ollama', 'openai', 'anthropic', 'auto') + tuple(COMPAT)
+PRIORITIES = ('ahorro', 'calidad')
 TUTOR_LEVELS = {
     'observacion': 'Tutor en nivel Observación: en lesson resume brevemente qué se hizo y para qué sirve cada archivo.',
     'explicacion': 'Tutor en nivel Explicación: en lesson explica cada cambio relevante paso a paso, con el porqué y una analogía sencilla cuando ayude.',
@@ -49,8 +52,11 @@ def request_json(url, payload=None, headers=None, timeout=180):
             raw=r.read(2_000_001)
             if len(raw)>2_000_000: raise VacoreError('Respuesta demasiado grande.')
             return json.loads(raw)
-    except urllib.error.HTTPError as e: raise VacoreError(f'Proveedor respondió HTTP {e.code}. Verifica modelo, credenciales y configuración.') from None
-    except (OSError,ValueError) as e: raise VacoreError('No se pudo contactar al proveedor o interpretar su respuesta. Comprueba que está activo.') from None
+    except urllib.error.HTTPError as e:
+        # The body is never shown: some providers echo part of the key in their error text.
+        hint={401:'credenciales rechazadas',403:'sin permiso para este modelo',404:'modelo o ruta no encontrados',429:'límite de uso alcanzado'}.get(e.code,'el proveedor falló' if e.code>=500 else 'petición rechazada')
+        raise ProviderError(f'Proveedor respondió HTTP {e.code} ({hint}).',e.code) from None
+    except (OSError,ValueError) as e: raise ProviderError('No se pudo contactar al proveedor o interpretar su respuesta. Comprueba que está activo.',0) from None
 
 def models():
     try:
@@ -59,11 +65,13 @@ def models():
         available=[m['name'] for m in r.get('models',[]) if m.get('name') and 'cloud' not in m['name'].lower() and not m.get('remote_host') and not m.get('remote_model')]
         local={'available':True,'models':available}
     except VacoreError as e: local={'available':False,'models':[],'message':str(e)}
+    compat={pid:P.status(pid) for pid in COMPAT}
     return {
         'ollama': local,
         'openai': {'available':remote_enabled(),'model':os.environ.get('VACORE_OPENAI_MODEL',''),'paid':True},
         'anthropic': {'available':claude_enabled(),'model':claude_model(),'sdk_installed':anthropic_sdk() is not None,'paid':True},
-        'paid_locked': not (remote_enabled() or claude_enabled()),
+        'compat': compat,
+        'paid_locked': not (remote_enabled() or claude_enabled() or any(c['available'] for c in compat.values())),
     }
 
 def parse_contract(content):
@@ -109,6 +117,24 @@ def _claude(model,messages,consent):
     # served_by can differ from the requested model when the server-side fallback answered.
     return text,{'input_tokens':r.usage.input_tokens,'output_tokens':r.usage.output_tokens,'cost_usd':None,'served_by':getattr(r,'model',model)}
 
+def _compat(pid,model,messages,consent):
+    """Chat completions for Groq, Gemini, OpenRouter, Mistral, DeepSeek and Cerebras (fixed base URLs)."""
+    P.check(pid,model,consent)
+    url=COMPAT[pid]['base'].rstrip('/')+'/chat/completions'; headers={'Authorization':'Bearer '+os.environ[COMPAT[pid]['key']]}
+    payload={'model':model,'messages':messages,'max_tokens':8192,'response_format':{'type':'json_object'}}
+    try: r=request_json(url,payload,headers,timeout=600)
+    except ProviderError as e:
+        if e.code!=400: raise
+        # Some models reject JSON mode; parse_contract copes with JSON wrapped in prose.
+        payload.pop('response_format'); r=request_json(url,payload,headers,timeout=600)
+    try:
+        choice=r['choices'][0]; content=choice['message'].get('content') or ''; finish=choice.get('finish_reason')
+    except (KeyError,IndexError,TypeError,AttributeError): raise ProviderError('Respuesta inesperada del proveedor.',0) from None
+    if finish=='length': raise VacoreError('Respuesta truncada. Reduce el alcance de la tarea.')
+    if finish=='content_filter': raise VacoreError('El proveedor bloqueó la respuesta.')
+    u=r.get('usage') or {}
+    return content,{'input_tokens':u.get('prompt_tokens'),'output_tokens':u.get('completion_tokens'),'cost_usd':None,'served_by':r.get('model') or model}
+
 def generate(provider,model,messages,consent=False):
     if not model or len(model)>160: raise VacoreError('Selecciona un modelo.')
     if provider=='ollama':
@@ -125,6 +151,8 @@ def generate(provider,model,messages,consent=False):
         content=choice['message'].get('content') or ''; u=r.get('usage',{}); usage={'input_tokens':u.get('prompt_tokens'),'output_tokens':u.get('completion_tokens'),'cost_usd':None}
     elif provider=='anthropic':
         content,usage=_claude(model,messages,consent)
+    elif provider in COMPAT:
+        content,usage=_compat(provider,model,messages,consent)
     else: raise VacoreError('Proveedor no admitido.')
     return parse_contract(content),usage
 
@@ -156,14 +184,23 @@ def system_prompt(mode,agent,skill,level,has_errors,has_selection):
     return '\n'.join(parts)
 
 class Engine:
-    def __init__(self,store,provider=generate):
+    def __init__(self,store,provider=generate,models_fn=None):
         self.store=store; self.provider=provider; self.slot=threading.Lock()
+        self.models_fn=models_fn or (lambda: models())
+        self.cooldown={}  # provider id -> time.monotonic() until which it is skipped
     def start(self,pid,body):
         mode=body.get('mode'); goal=str(body.get('objective','')).strip(); provider=body.get('provider','ollama'); model=str(body.get('model','')).strip(); files=body.get('files',[])
         if mode not in MODES or not goal or len(goal)>6000 or not isinstance(files,list) or len(files)>8 or any(not isinstance(f,str) for f in files) or len(set(files))!=len(files): raise VacoreError('Modo, objetivo o selección de archivos inválidos (máximo 8).')
         if provider not in PROVIDERS: raise VacoreError('Proveedor inválido.')
         if provider=='openai' and (not remote_enabled() or body.get('consent') is not True): raise VacoreError('API remota bloqueada o sin autorización.')
         if provider=='anthropic' and (not paid_unlocked() or body.get('consent') is not True): raise VacoreError('API de Claude bloqueada o sin autorización.')
+        if provider in COMPAT: P.check(provider,model,body.get('consent'))
+        auto,priority=[],'ahorro'
+        if provider=='auto':
+            auto=body.get('auto_providers',[]); priority=body.get('priority','ahorro')
+            if not isinstance(auto,list) or any(x not in REMOTE_IDS for x in auto) or len(set(auto))!=len(auto): raise VacoreError('Lista de proveedores permitidos inválida.')
+            if auto and body.get('consent') is not True: raise VacoreError('Para permitir proveedores en la nube marca la autorización.')
+            if priority not in PRIORITIES: raise VacoreError('Prioridad inválida.')
         errors=body.get('errors',[])
         if not isinstance(errors,list) or len(errors)>MAX_ERRORS or any(not isinstance(x,str) for x in errors): raise VacoreError('Lista de errores inválida (máximo 20).')
         errors=[x[:600] for x in errors]
@@ -180,7 +217,7 @@ class Engine:
             if total>MAX_CONTEXT: raise VacoreError('El contexto seleccionado supera 48 KB. Reduce los archivos.')
             context.append(f)
         req={'mode':mode,'objective':goal,'provider':provider,'model':model,'files':files,'consent':body.get('consent') is True,'include_memory':body.get('include_memory') is True,
-             'include_tree':body.get('include_tree') is True or mode=='builder','errors':errors,'selection':selection,'tutor_level':level}
+             'include_tree':body.get('include_tree') is True or mode=='builder','errors':errors,'selection':selection,'tutor_level':level,'auto_providers':auto,'priority':priority}
         # No queued paid requests; one agent execution at a time.
         if not self.slot.acquire(blocking=False): raise VacoreError('Hay una ejecución activa. Espera o cancélala.')
         try:
@@ -203,18 +240,50 @@ class Engine:
             system=system_prompt(mode,agent,skill,req.get('tutor_level','explicacion'),bool(req.get('errors')),bool(req.get('selection')))
             messages=[{'role':'system','content':system},{'role':'user','content':json.dumps(data,ensure_ascii=False)}]
             if len(messages[1]['content'].encode('utf-8'))>100_000: raise VacoreError('Contexto combinado excesivo.')
-            s.event(id,'model',req['provider']+' / '+req['model'])
-            obj,usage=self.provider(req['provider'],req['model'],messages,req['consent'])
+            if req['provider']=='auto':
+                ctx=sum(len(f['content'].encode('utf-8')) for f in context)
+                obj,usage,route=self._auto(id,req,messages,ctx)
+            else:
+                s.event(id,'model',req['provider']+' / '+req['model'])
+                obj,usage=self.provider(req['provider'],req['model'],messages,req['consent']); route=None
             if s.cancelled(id): s.state(id,'cancelled',{'usage':usage}); s.event(id,'cancel','Resultado descartado. La solicitud al proveedor pudo haber consumido tokens.'); return
             plan=[str(x)[:2000] for x in obj.get('plan',[])[:20]]
             proposals=obj.get('changes',[]) if edit else []
             count=s.stage(id,w,proposals,{f['path']:f['hash'] for f in context})
-            result={'answer':obj['answer'][:60000],'plan':plan,'changes_count':count,'usage':usage,'duration_ms':int((time.monotonic()-started)*1000),'harness':harness,'agent':agent,'skill':skill,'lesson':clean_lesson(obj.get('lesson'))}
+            result={'answer':obj['answer'][:60000],'plan':plan,'changes_count':count,'usage':usage,'duration_ms':int((time.monotonic()-started)*1000),'harness':harness,'agent':agent,'skill':skill,'lesson':clean_lesson(obj.get('lesson')),'route':route}
             s.event(id,'verify',f'{count} cambios preparados; revisión humana requerida. No se ejecutaron pruebas del proyecto.')
             s.state(id,'completed',result); s.event(id,'complete','Respuesta disponible.')
         except Exception as e:
             s.state(id,'cancelled' if s.cancelled(id) else 'failed',error=str(e)[:700] if isinstance(e,VacoreError) else 'Error interno de ejecución. Revisa formatos y configuración.'); s.event(id,'error','Ejecución detenida sin aplicar cambios.')
         finally: self.slot.release()
+    def _auto(self,id,req,messages,ctx_bytes):
+        """Choose among the providers the user allowed, try them in order and fall back on failure."""
+        s=self.store
+        plan=router.plan(self.models_fn(),req['mode'],req['objective'],ctx_bytes,len(req.get('errors') or []),bool(req.get('selection')),
+                         req.get('auto_providers',[]),req['consent'],req.get('priority','ahorro'),self.cooldown,time.monotonic())
+        skipped='; '.join(f"{x['provider']}: {x['reason']}" for x in plan['excluded'])
+        if not plan['chain']: raise VacoreError('No hay ningún modelo disponible para esta tarea.'+(' Descartados: '+skipped+'.' if skipped else ' Abre Ollama o permite un proveedor.'))
+        order=' → '.join(f"{c['provider']}/{c['model']}" for c in plan['chain'])
+        s.event(id,'route',f"Tarea de nivel {plan['tier']} ({', '.join(plan['reasons'])}). Orden: {order}."
+                + (' Ningún modelo permitido alcanza ese nivel: se usa el mejor disponible.' if plan['degraded'] else '') + (f' Descartados: {skipped}.' if skipped else ''))
+        attempts=[]; last=''
+        for cand in plan['chain']:
+            if s.cancelled(id): raise VacoreError('Ejecución cancelada.')
+            s.event(id,'model',f"{cand['provider']} / {cand['model']} ({cand['why']})")
+            try:
+                obj,usage=self.provider(cand['provider'],cand['model'],messages,req['consent'])
+            except Exception as e:
+                last=str(e)[:300] if isinstance(e,VacoreError) else 'respuesta inesperada del proveedor'
+                secs=router.cooldown_seconds(e) if isinstance(e,ProviderError) else 0
+                if secs: self.cooldown[cand['provider']]=time.monotonic()+secs
+                attempts.append({'provider':cand['provider'],'model':cand['model'],'ok':False,'error':last})
+                s.event(id,'fallback',f"{cand['provider']} falló ({last}). Pruebo el siguiente.")
+                continue
+            usage=dict(usage or {}); usage.setdefault('served_by',cand['model'])
+            attempts.append({'provider':cand['provider'],'model':cand['model'],'ok':True})
+            route={'tier':plan['tier'],'reasons':plan['reasons'],'degraded':plan['degraded'],'priority':plan['priority'],'attempts':attempts,'excluded':plan['excluded']}
+            return obj,usage,route
+        raise VacoreError('Ningún proveedor pudo completar la tarea. Último error: '+last)
     def manual(self,pid,path,content,base_hash):
         w=Workspace(self.store.project(pid)['root']); _,h=w.snapshot(path)
         if h!=base_hash: raise VacoreError('El archivo ha cambiado. Vuelve a abrirlo.')

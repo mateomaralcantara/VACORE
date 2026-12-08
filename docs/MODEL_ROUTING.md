@@ -1,44 +1,62 @@
 # Enrutamiento de modelos
 
-**Estado: no implementado.** Este documento describe el diseño previsto. Hoy el usuario elige proveedor y modelo manualmente en la interfaz.
+**Estado: parcial (0.3.0).** Existe un enrutador determinista con respaldo entre proveedores. No usa un modelo para decidir, no mide la calidad real y no controla presupuestos.
 
-## Niveles (especificación, sección 7)
+## Cómo decide (`vacore/router.py`)
 
-| Nivel | Uso previsto | Estado |
+1. **Clasifica la tarea** en nivel 1, 2 o 3, y guarda los motivos para mostrarlos al usuario.
+   - Explicar o explicar una selección: nivel 1.
+   - Arquitecto y Revisar: nivel 2.
+   - Crear, Modificar y Reparar: nivel 1, y sube un nivel por cada uno de estos:
+     - objetivo de más de 400 caracteres;
+     - una palabra de tema avanzado (arquitectura, seguridad, base de datos, API, backend, etc.);
+     - más de 16 KB de contexto.
+   - Cinco o más errores a la vez suben un nivel. El máximo es 3.
+2. **Filtra por permisos** (reglas duras, no puntuables):
+   - Ollama siempre es candidato.
+   - Un proveedor de nube solo es candidato si el usuario lo marcó para esta ejecución **y** dio su autorización, y si está configurado y desbloqueado.
+   - Un proveedor sin marcar ni se menciona.
+   - Un proveedor que falló hace poco queda en pausa: 60 s tras un 429, 30 s tras un error 5xx o de red, y 300 s o 600 s si falla por modelo o credenciales (400, 404, 401 y 403).
+3. **Ordena** a los que alcanzan el nivel de la tarea:
+   - Prioridad **Ahorro** (por defecto): local, luego gratis con límites, luego de pago barato, luego de pago.
+   - Prioridad **Calidad**: el más fuerte primero.
+   - Si nadie alcanza el nivel, usa el mejor disponible y lo avisa («se usó el mejor disponible»).
+4. **Ejecuta con respaldo**: prueba hasta 4 proveedores, uno por uno. Si uno falla (límite, red, credenciales o JSON inválido), registra el motivo y pasa al siguiente. Si todos fallan, la ejecución falla sin aplicar nada. Los cambios propuestos siguen pasando por diff y aprobación.
+
+La interfaz muestra el nivel, los motivos y la cadena de intentos (`✗ groq → ✓ ollama`).
+
+## Fuerza de los modelos: son suposiciones
+
+| Origen | Fuerza (1 a 3) |
+|---|---|
+| Ollama | Por el tamaño en la etiqueta del modelo: hasta 4B es 1, hasta 14B es 2 y más es 3. Sin tamaño, 1 |
+| Groq, Gemini, OpenRouter, Mistral, Cerebras | 2 |
+| DeepSeek, OpenAI, Claude | 3 |
+
+Ninguna de estas cifras se ha medido con un banco de pruebas. Cada modelo puede cambiarse con `id@N` en `VACORE_<PROVEEDOR>_MODELS`, por ejemplo `VACORE_GROQ_MODELS='modelo-grande@3,modelo-pequeno@1'`. Las reglas y los umbrales son un primer ajuste, no están calibrados.
+
+## Proveedores
+
+| Proveedor | Clase | Qué exige |
 |---|---|---|
-| 0 | Herramientas deterministas: formateo, búsqueda, validación sintáctica | Parcial: `validate()` existe |
-| 1 | Modelos locales pequeños (Ollama) | Implementado manualmente |
-| 2 | Modelos económicos o con cuota gratuita autorizada | No implementado |
-| 3 | Modelos avanzados | Parcial: OpenAI bloqueado por defecto |
-| 4 | Agentes premium para tareas críticas | No implementado |
+| Ollama | Local | Ollama abierto |
+| Groq, Gemini, Mistral | Gratis con límites | `VACORE_ALLOW_REMOTE=1`, clave y `VACORE_<ID>_MODELS` |
+| OpenRouter | Gratis solo para ids `:free`; de pago para el resto | Lo mismo, y `VACORE_ALLOW_PAID=1` para los de pago |
+| DeepSeek, Cerebras | De pago | Lo mismo y `VACORE_ALLOW_PAID=1` |
+| OpenAI, Claude | De pago | Como antes (ver README) |
 
-## Criterios de decisión previstos
-
-El router evaluará, en este orden:
-1. Bloqueo de pago. Si el nivel requiere un proveedor de pago sin autorización, se detiene.
-2. Tamaño del contexto frente a la ventana del modelo.
-3. Complejidad y riesgo declarados por la tarea.
-4. Presupuesto restante del proyecto y del día.
-5. Recursos locales (RAM y, si existe, GPU).
-6. Historial de éxito por tipo de tarea.
+La dirección de cada proveedor está fija en el código para que una configuración no pueda enviar una clave a otro servidor. Que el plan sea gratis no impide que el proveedor use los datos para entrenar ni que cobre si la cuenta tiene facturación: lo dice la nota de cada proveedor en la interfaz.
 
 ## Reglas de honestidad
 
 - Un modelo sin cifras de cuota publicadas se marca como **desconocido**, no como ilimitado.
-- Una cifra de consumo solo se muestra como **medida** si el proveedor la devuelve. Si se calcula a partir de precios, se marca como **estimada**.
-- No se inventan cuotas restantes.
+- Una cifra de consumo solo se muestra como **medida** si el proveedor la devuelve. No se calculan importes: `cost_usd` es `null`.
+- No se inventan cuotas restantes. Las pausas por 429 son un respiro local, no un conteo de cuota.
 
-## Modelos locales actuales
+## Lo que falta
 
-| Modelo | Tamaño aproximado | Observación |
-|---|---|---|
-| `qwen2.5-coder:3b` | 1.9 GB | Recomendado en la documentación; no verificado en esta auditoría |
-| `qwen3:1.7b` | No medido | Usado por el usuario en su PC; sin evaluación de calidad |
-
-Ningún modelo local se ha evaluado con un banco de pruebas. Hasta que exista `docs/` con resultados, no se afirma ninguna calidad relativa.
-
-## Próximos pasos
-
-1. Registro de capacidades por modelo con campos de contexto, costo y origen de los datos.
-2. Primera regla de enrutamiento: si la tarea no modifica archivos, usar el modelo local.
-3. Medir calidad en un conjunto fijo de tareas antes de cambiar reglas.
+- Calidad medida por tipo de tarea y reglas ajustadas con esos resultados.
+- Dividir una tarea grande en pasos con modelos distintos (planificar, construir, revisar).
+- Verificación automática del resultado antes de pasar al siguiente modelo. Hoy el cambio de proveedor ocurre por fallos de la llamada o del formato.
+- Presupuestos, estimación previa de costos y nivel 0 con herramientas deterministas.
+- Claude Code y Codex como agentes: necesitan una copia aislada del proyecto y entrega de sus cambios como cambios pendientes.

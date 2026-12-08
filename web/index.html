@@ -48,7 +48,16 @@
           <option value="review">Revisar</option>
         </select></div>
       <div><label for="provider">Proveedor</label>
-        <select id="provider"><option value="ollama">Ollama (local, gratis)</option><option value="anthropic">Claude (API, de pago)</option><option value="openai">OpenAI (API, de pago)</option></select></div>
+        <select id="provider">
+          <option value="auto">Automático (VACORE decide)</option>
+          <option value="ollama">Ollama (local, gratis)</option>
+          <optgroup label="Nube · gratis con límites">
+            <option value="groq">Groq</option><option value="gemini">Gemini</option><option value="openrouter">OpenRouter</option><option value="mistral">Mistral</option>
+          </optgroup>
+          <optgroup label="Nube · de pago">
+            <option value="deepseek">DeepSeek</option><option value="cerebras">Cerebras</option><option value="anthropic">Claude</option><option value="openai">OpenAI</option>
+          </optgroup>
+        </select></div>
       <div><label for="model">Modelo</label><div class="row"><select id="model"><option value="">Detectar modelos</option></select><button id="detect" class="iconbtn" title="Detectar modelos">↻</button></div></div>
       <div><label for="tutorLevel">Tutor</label>
         <select id="tutorLevel"><option value="observacion">Observación</option><option value="explicacion" selected>Explicación</option><option value="guiado">Guiado (pistas)</option></select></div>
@@ -58,7 +67,13 @@
       <button id="cancel" class="secondary" disabled>Cancelar</button>
       <span class="pill dim" id="runState">Sin ejecución</span>
     </div>
-    <label class="check" id="remoteLabel" hidden><input id="consent" type="checkbox"> Autorizo enviar el encargo y los archivos del proyecto a este proveedor de pago, con posibles cargos.</label>
+    <div id="autoBox" class="auto-box" hidden>
+      <div class="auto-head"><strong>Nube permitida</strong>
+        <span class="muted">Sin marcar nada, VACORE usa solo Ollama en tu PC. Marca proveedores para permitirle escalar a ellos cuando la tarea lo pida.</span>
+        <label class="inline">Prioridad <select id="priority"><option value="ahorro">Ahorro (el más barato que alcance)</option><option value="calidad">Calidad (el más fuerte primero)</option></select></label></div>
+      <div id="autoProviders" class="auto-list"></div>
+    </div>
+    <label class="check" id="remoteLabel" hidden><input id="consent" type="checkbox"> <span id="consentText"></span></label>
   </section>
 
   <div class="workspace">
@@ -99,6 +114,7 @@
     <!-- PANEL 3: TUTOR -->
     <section class="panel column" aria-labelledby="tutorTitle">
       <div class="panel-heading"><h2 id="tutorTitle">3 · Tutor</h2><span class="pill dim" id="usage">—</span></div>
+      <div id="route" class="route" hidden></div>
       <div id="lesson" class="lesson empty">Aquí el tutor te explicará, en lenguaje sencillo, qué hizo el código y por qué.</div>
       <div class="ask">
         <label for="question">Pregúntale al tutor</label>
@@ -126,12 +142,18 @@
     <div class="panel padded"><h2>Proyectos nuevos</h2><p>Se crean en:</p><pre id="projectsDir">—</pre><p class="muted">Cámbialo antes de arrancar con <code>$env:VACORE_PROJECTS_DIR = 'C:\ruta'</code>.</p></div>
     <div class="panel padded"><h2>Ollama (gratis, en tu PC)</h2><p>VACORE busca modelos en <code>127.0.0.1:11434</code>. Para código se recomienda:</p><pre>ollama pull qwen2.5-coder:3b</pre></div>
     <div class="panel padded"><h2>Claude (de pago)</h2><p>Bloqueado por defecto. Para activarlo, en PowerShell, antes de arrancar:</p>
-<pre>py -3 -m pip install anthropic
+<pre>python -m pip install anthropic
 ant auth login
 $env:VACORE_ALLOW_REMOTE = '1'
 $env:VACORE_ALLOW_PAID = '1'
-py -3 start.py</pre>
+python start.py</pre>
       <p class="muted">En vez de <code>ant auth login</code> puedes definir <code>$env:ANTHROPIC_API_KEY</code>. Modelo por defecto: <code>claude-opus-5-5</code> (cámbialo con <code>VACORE_ANTHROPIC_MODEL</code>). Cada encargo pide tu confirmación. VACORE no calcula importes: revisa tu consumo en la consola de Anthropic.</p></div>
+    <div class="panel padded"><h2>Más modelos en la nube</h2><p>Groq, Gemini, OpenRouter, Mistral, DeepSeek y Cerebras. Ejemplo con Groq, en PowerShell antes de arrancar:</p>
+<pre>$env:VACORE_ALLOW_REMOTE = '1'
+$env:GROQ_API_KEY = 'TU_CLAVE'
+$env:VACORE_GROQ_MODELS = 'ID_DEL_MODELO'
+python start.py</pre>
+      <p class="muted">Claves: <code>GROQ_API_KEY</code>, <code>GEMINI_API_KEY</code>, <code>OPENROUTER_API_KEY</code>, <code>MISTRAL_API_KEY</code>, <code>DEEPSEEK_API_KEY</code>, <code>CEREBRAS_API_KEY</code>. Modelos: <code>VACORE_GROQ_MODELS</code>, etc., separados por comas (copia los ids exactos de cada proveedor). Para indicar la fuerza de un modelo (1 a 3): <code>id@3</code>. DeepSeek, Cerebras y los modelos de OpenRouter sin <code>:free</code> cobran y exigen además <code>VACORE_ALLOW_PAID=1</code>.</p></div>
     <div class="panel padded"><h2>Seguridad</h2><p>El código generado se ejecuta en un iframe aislado: sin acceso a internet, a tus archivos ni a VACORE. Nada se escribe en disco sin tu aprobación. Esta versión solo previsualiza proyectos web (HTML, CSS y JavaScript).</p></div>
   </div>
   <div class="panel padded"><h2>Estado de proveedores</h2><button id="detectSettings" class="secondary">Comprobar</button><pre id="providerStatus"></pre></div>

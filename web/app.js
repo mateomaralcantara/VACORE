@@ -3,13 +3,16 @@
 const $ = id => document.getElementById(id);
 const token = document.querySelector('meta[name="vacore-token"]').content;
 const previewKey = document.querySelector('meta[name="vacore-preview"]').content;
-const PAID = ['anthropic', 'openai'];
+// 'auto' and 'ollama' stay on this PC unless the user ticks cloud providers for 'auto'.
+const isRemote = p => !['ollama', 'auto'].includes(p);
+const CLOUD = ['groq', 'gemini', 'openrouter', 'mistral', 'deepseek', 'cerebras', 'openai', 'anthropic'];
+const CLOUD_LABEL = {groq: 'Groq', gemini: 'Gemini', openrouter: 'OpenRouter', mistral: 'Mistral', deepseek: 'DeepSeek', cerebras: 'Cerebras', openai: 'OpenAI', anthropic: 'Claude'};
 const EDIT_MODES = ['builder', 'coder', 'debug'];
 const MAX_CONTEXT_FILES = 8, MAX_CONTEXT_BYTES = 48000;
 const RUN_LABEL = {builder: 'Construir', coder: 'Modificar', debug: 'Reparar', tutor: 'Explicar', architect: 'Analizar', review: 'Revisar'};
 
 const state = {
-  projects: [], pid: '', tree: [], picked: new Set(), file: null, dirty: false,
+  allow: new Set(), projects: [], pid: '', tree: [], picked: new Set(), file: null, dirty: false,
   runId: null, run: null, change: null, poll: null, models: null, pending: false,
   logs: [], view: 'studio',
 };
@@ -203,23 +206,54 @@ async function detect() {
   $('providerStatus').textContent = JSON.stringify(state.models, null, 2);
   renderModels();
 }
+// What the UI knows about each cloud provider: usable models, class and what is still missing.
+function cloudInfo(id) {
+  const m = state.models || {};
+  if (m.compat?.[id]) return {...m.compat[id], label: CLOUD_LABEL[id]};
+  const o = m[id];
+  if (!o) return {label: CLOUD_LABEL[id], available: false, models: [], class: 'paid', missing: []};
+  return {label: CLOUD_LABEL[id], available: !!o.available, models: o.available && o.model ? [o.model] : [], class: 'paid',
+          missing: o.available ? [] : [id === 'anthropic' && o.sdk_installed === false ? 'pip install anthropic' : 'VACORE_ALLOW_REMOTE / VACORE_ALLOW_PAID']};
+}
+function renderAutoBox() {
+  const box = $('autoProviders'); box.replaceChildren();
+  for (const id of CLOUD) {
+    const info = cloudInfo(id);
+    const l = el('label', undefined, 'check' + (info.available ? '' : ' off')), c = el('input'); c.type = 'checkbox';
+    c.disabled = !info.available; c.checked = info.available && state.allow.has(id);
+    c.onchange = () => { c.checked ? state.allow.add(id) : state.allow.delete(id); updateConsent(); };
+    l.title = info.available ? info.note || '' : 'Falta configurar: ' + (info.missing || []).join(', ');
+    l.append(c, document.createTextNode(` ${info.label} (${info.class === 'free' ? 'gratis con límites' : 'de pago'})`));
+    box.append(l);
+  }
+}
+// The consent box only appears when something would leave this PC.
+function updateConsent() {
+  const p = $('provider').value, auto = p === 'auto', names = [...state.allow].map(x => CLOUD_LABEL[x]).join(', ');
+  const need = auto ? state.allow.size > 0 : isRemote(p);
+  $('remoteLabel').hidden = !need;
+  $('consentText').textContent = auto
+    ? `Autorizo que VACORE envíe el encargo y los archivos del proyecto a: ${names}. Los planes gratis pueden usar tus datos y los de pago pueden cobrar.`
+    : `Autorizo enviar el encargo y los archivos del proyecto a ${CLOUD_LABEL[p] || p}. Puede usar tus datos o cobrar según el plan.`;
+  if (!need) $('consent').checked = false;
+}
 function renderModels() {
-  const p = $('provider').value, m = state.models, old = $('model').value;
+  const p = $('provider').value, m = state.models, old = $('model').value, auto = p === 'auto';
   let list = [];
   if (p === 'ollama') list = m?.ollama?.models || [];
-  if (p === 'anthropic' && m?.anthropic?.available) list = [m.anthropic.model];
-  if (p === 'openai' && m?.openai?.available && m.openai.model) list = [m.openai.model];
-  $('model').replaceChildren(new Option(list.length ? 'Seleccionar modelo' : 'No disponible', ''));
-  list.forEach(x => $('model').add(new Option(x, x)));
-  $('model').value = list.includes(old) ? old : list[0] || '';
-  $('remoteLabel').hidden = !PAID.includes(p); $('consent').checked = false;
-  if (!list.length) {
-    const help = {
-      ollama: 'Abre Ollama e instala un modelo: ollama pull qwen2.5-coder:3b',
-      anthropic: m?.anthropic?.sdk_installed === false ? 'Para Claude: py -3 -m pip install anthropic y activa el permiso de pago (ver Configuración).' : 'Claude está bloqueado. Actívalo en PowerShell (ver Configuración).',
-      openai: 'OpenAI está bloqueado. Consulta el README.',
-    }[p];
-    notice(help);
+  else if (isRemote(p)) list = cloudInfo(p).models;
+  $('autoBox').hidden = !auto; $('model').disabled = auto;
+  if (auto) { renderAutoBox(); $('model').replaceChildren(new Option('VACORE elige', '')); }
+  else {
+    $('model').replaceChildren(new Option(list.length ? 'Seleccionar modelo' : 'No disponible', ''));
+    list.forEach(x => $('model').add(new Option(x, x)));
+    $('model').value = list.includes(old) ? old : list[0] || '';
+  }
+  $('consent').checked = false; updateConsent();
+  if (!auto && !list.length) {
+    const info = isRemote(p) ? cloudInfo(p) : null;
+    notice(p === 'ollama' ? 'Abre Ollama e instala un modelo: ollama pull qwen2.5-coder:3b'
+      : `${info.label} no está disponible. Falta configurar: ${(info.missing || []).join(', ') || 'modelos'} (ver Configuración).`);
   }
 }
 $('detect').onclick = safe(detect);
@@ -234,11 +268,13 @@ async function startRun(mode, objective, extra = {}) {
   requireProject();
   if (state.pending) return;
   const provider = $('provider').value, model = $('model').value, consent = $('consent').checked;
-  if (!model) throw Error('Selecciona un modelo (pulsa ↻ para detectarlos).');
+  if (provider !== 'auto' && !model) throw Error('Selecciona un modelo (pulsa ↻ para detectarlos).');
   if (!objective.trim()) throw Error('Escribe qué quieres construir, cambiar o preguntar.');
-  if (PAID.includes(provider)) {
-    if (!consent) throw Error('Marca la casilla de autorización para usar un proveedor de pago.');
-    if (!confirm('Se enviarán el encargo y los archivos de contexto a un proveedor de pago. Puede tener costo. ¿Continuar?')) return;
+  const allow = provider === 'auto' ? [...state.allow] : [];
+  if (isRemote(provider) || allow.length) {
+    if (!consent) throw Error('Marca la casilla de autorización para enviar datos a la nube.');
+    const who = allow.length ? allow.map(x => CLOUD_LABEL[x]).join(', ') : CLOUD_LABEL[provider];
+    if (!confirm(`Se podrán enviar el encargo y los archivos de contexto a: ${who}. Puede usar tus datos o tener costo. ¿Continuar?`)) return;
   }
   const body = {
     mode, provider, model, objective, consent,
@@ -246,6 +282,7 @@ async function startRun(mode, objective, extra = {}) {
     include_tree: true, include_memory: $('includeMemory').checked,
     tutor_level: $('tutorLevel').value,
   };
+  if (provider === 'auto') { body.auto_providers = allow; body.priority = $('priority').value; }
   if (extra.errors) body.errors = extra.errors;
   if (extra.selection) body.selection = extra.selection;
   state.pending = true; $('run').disabled = true;
@@ -288,6 +325,22 @@ function elapsed(created) {
   const sec = Math.max(0, Math.round((Date.now() - t) / 1000));
   return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
 }
+// Which model answered and why: the visible part of the automatic harness.
+function renderRoute(r) {
+  const box = $('route'), route = r?.result?.route;
+  if (!route) { box.hidden = true; return; }
+  box.replaceChildren(); box.hidden = false;
+  box.append(el('div', `Tarea de nivel ${route.tier} · ${route.reasons.join(', ')}`));
+  const line = el('div');
+  route.attempts.forEach((a, i) => {
+    if (i) line.append(document.createTextNode(' → '));
+    line.append(el('span', `${a.ok ? '✓' : '✗'} ${a.provider}/${a.model}`, a.ok ? 'ok' : 'bad'));
+  });
+  box.append(line);
+  if (route.degraded) box.append(el('div', 'Ningún modelo permitido alcanza ese nivel: se usó el mejor disponible. Revisa la calidad.', 'warn'));
+  const failed = route.attempts.filter(a => !a.ok);
+  if (failed.length) box.append(el('div', failed.map(a => `${a.provider}: ${a.error}`).join(' · '), 'muted'));
+}
 function renderRun() {
   const r = state.run, active = r && ['queued', 'running'].includes(r.status);
   $('runState').textContent = r ? {queued: 'En cola', running: 'Trabajando…', completed: 'Completado', failed: 'Falló', cancelled: 'Cancelado', interrupted: 'Interrumpido'}[r.status] + (active ? ' ' + elapsed(r.created) : '') : 'Sin ejecución';
@@ -295,7 +348,7 @@ function renderRun() {
   $('events').textContent = r ? r.events.map(e => `${e.created} [${e.kind}] ${e.message}`).join('\n') : '';
   const u = r?.result?.usage;
   $('usage').textContent = u ? `Tokens: ${u.input_tokens ?? '—'} entrada · ${u.output_tokens ?? '—'} salida` + (u.served_by ? ` · respondió ${u.served_by}` : '') : '—';
-  renderChanges();
+  renderRoute(r); renderChanges();
 }
 
 // ---------- tutor panel ----------
@@ -446,8 +499,8 @@ async function loadHistory() {
       btn('Abrir', async () => { setView('studio'); await showRun(r.id); renderLesson(state.run); }));
     if (['failed', 'cancelled', 'interrupted'].includes(r.status) && req.mode !== 'manual')
       d.append(btn('Reintentar', async () => {
-        const paid = PAID.includes(req.provider);
-        if (paid && !confirm('Nueva llamada a un proveedor de pago. ¿Continuar?')) return;
+        const paid = isRemote(req.provider) || (req.auto_providers || []).length > 0;
+        if (paid && !confirm('Nueva llamada a la nube. ¿Continuar?')) return;
         const n = await api('runs/' + r.id + '/retry', {consent: paid});
         setView('studio'); await showRun(n.id);
       }));

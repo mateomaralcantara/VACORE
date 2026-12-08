@@ -11,6 +11,11 @@
 - Historial, eventos, conteo de tokens cuando disponible, reintento de ejecuciones interrumpidas, reconciliación de escrituras.
 - Pruebas unitarias e integración HTTP y proveedor simulado (solo test).
 
+## Añadido en 0.3.0
+
+- Groq, Gemini, OpenRouter, Mistral, DeepSeek y Cerebras con un adaptador común, bloqueados por defecto.
+- Modo Automático: clasificación de la tarea, enrutador con prioridad Ahorro o Calidad y respaldo entre los proveedores permitidos. Detalle en `docs/MODEL_ROUTING.md`.
+
 ## Añadido en 0.2.0 (VACORE Studio)
 
 - Crear proyecto desde cero con el modo `builder` (archivos como cambios pendientes).
@@ -45,6 +50,13 @@
   - No verificado: Windows real, modelos reales (Ollama o Claude), Python 3.11 y 3.12.
   - Puntuación de la especificación 2.0: 23 de 100 (antes 16).
   - Siguiente paso propuesto: probar en Windows con `qwen2.5-coder:3b` y, si se autoriza, con Claude; después, verificación automática tras reparar (volver a cargar la vista previa y comprobar que no hay errores).
+
+- **2026-12-08 · VACORE Studio 0.3.0.** Más proveedores y modo Automático con respaldo.
+  - Pruebas: 46 de 46 OK (Python 3.13, Linux). `node --check web/app.js` sin errores. Recorrido en navegador OK, incluido el modo Automático con un proveedor simulado.
+  - Seguridad: en modo Automático solo se usan Ollama y los proveedores marcados con autorización; direcciones de proveedores fijas; las claves no aparecen en la API ni en los errores.
+  - No verificado: Windows real, claves reales de cualquier proveedor, calidad de las decisiones del enrutador.
+  - Puntuación de la especificación 2.0: 26 de 100 (antes 23).
+  - Siguiente paso propuesto: probar en Windows el modo Automático con Ollama y Groq, y medir calidad por tipo de tarea con un conjunto fijo de encargos antes de cambiar las reglas.
 
 ## Criterio de migración
 

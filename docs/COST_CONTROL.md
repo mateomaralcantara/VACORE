@@ -6,12 +6,13 @@
 
 | Control | Detalle | Estado |
 |---|---|---|
-| Bloqueo de APIs de pago | Dos variables de entorno, clave y consentimiento por ejecución | Implementado y probado (`test_remote_lock`) |
+| Bloqueo de APIs de nube | `VACORE_ALLOW_REMOTE`, y `VACORE_ALLOW_PAID` para las de pago; clave y consentimiento por ejecución | Implementado y probado (`test_remote_lock`, `tests/test_routing.py`) |
+| Lista de proveedores permitidos en modo Automático | Sin marcar ninguno, solo se usa Ollama; el respaldo nunca sale de la lista | Implementado y probado (`AutoEngineTests`) |
 | Indicador en la interfaz | Muestra "APIs de pago bloqueadas" | Implementado |
-| Conteo de tokens | Tokens de entrada y salida guardados en la ejecución | Implementado solo con Ollama y OpenAI, cuando informan el dato |
+| Conteo de tokens | Tokens de entrada y salida guardados en la ejecución | Implementado con todos los proveedores, cuando informan el dato |
 | Límite de una ejecución a la vez | Evita gastos paralelos | Implementado |
 | Límite de contexto | 8 archivos y 48 KB por ejecución | Implementado |
-| Límite de salida | 4096 tokens por respuesta | Implementado |
+| Límite de salida | 8192 tokens por respuesta en Ollama, OpenAI y los proveedores compatibles; 32000 en Claude | Implementado |
 
 ## Lo que se declara explícitamente
 
@@ -23,7 +24,7 @@ La aplicación no calcula importes en dinero. Según el código, `cost_usd` se d
 - Presupuesto por proyecto.
 - Alertas de consumo.
 - Estimación previa de costos.
-- Circuit breakers y fallback entre proveedores.
+- Presupuesto que corte el respaldo automático. Hoy el respaldo puede probar hasta 4 proveedores de la lista permitida y cada llamada puede costar.
 - Historial agregado de consumo.
 - Distinción formal entre consumo medido, estimado y desconocido en la interfaz.
 

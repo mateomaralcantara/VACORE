@@ -1,6 +1,6 @@
 # Arquitectura
 
-## Arquitectura actual (0.2.0, verificada en Linux)
+## Arquitectura actual (0.3.0, verificada en Linux)
 
 ```
 Navegador (127.0.0.1:3015)
@@ -13,8 +13,12 @@ Navegador (127.0.0.1:3015)
         ▼
 vacore/server.py   ThreadingHTTPServer, enrutamiento manual, cabeceras de seguridad,
         │          vista previa con CSP sin red y sonda de errores inyectada
-        ├── vacore/engine.py   Engine: una ejecución a la vez; adaptadores Ollama/OpenAI/Claude
+        ├── vacore/engine.py   Engine: una ejecución a la vez; adaptadores Ollama/OpenAI/Claude y proveedores
+        │                      compatibles; modo Automático con respaldo
         │                      Contrato JSON (answer, plan, changes, lesson); errores y selección
+        ├── vacore/router.py   Clasifica la tarea (nivel 1 a 3) y ordena los candidatos permitidos (sin red)
+        ├── vacore/providers.py  Registro de Groq, Gemini, OpenRouter, Mistral, DeepSeek y Cerebras:
+        │                      direcciones fijas, permisos y estado sin claves
         │
         └── vacore/core.py     Workspace: rutas seguras, lectura, árbol, escritura atómica
                                Store: SQLite (projects, runs, events, changes, memory),
@@ -39,7 +43,7 @@ El objetivo de la especificación 2.0 se organiza en módulos. La columna "Estad
 | IDE Core | Editor, pestañas, árbol, diff | Parcial | `web/`, `Workspace` |
 | Agent Runtime | Ejecución de agentes, eventos, cancelación | Parcial | `Engine` |
 | Agent Registry | Catálogo de agentes con permisos y presupuesto | No implementado | Solo `MODES` y `SKILLS` |
-| Model Gateway | Adaptadores de proveedores | Parcial | `generate()` en `engine.py` |
+| Model Gateway | Adaptadores de proveedores | Parcial | `generate()` en `engine.py` y `providers.py` |
 | Intelligent Router | Selección automática de modelo | No implementado | — |
 | Context Engine | Selección de contexto y compresión | Parcial | Límite de 8 archivos y 48 KB |
 | Memory Engine | Notas por proyecto | Parcial | `memory` en SQLite |

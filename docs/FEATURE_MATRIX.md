@@ -81,13 +81,14 @@ Ninguna fila está marcada como implementada sin evidencia. La columna "Evidenci
 | Adaptador Ollama | Implementado |
 | Adaptador OpenAI | Implementado (bloqueado por defecto) |
 | Adaptador Anthropic (Claude) | Implementado con SDK simulado (bloqueado por defecto; no probado con clave real) |
-| Gemini, DeepSeek, OpenRouter, Groq y otros | No implementado |
+| Groq, Gemini, OpenRouter, Mistral, DeepSeek, Cerebras (interfaz compatible con OpenAI) | Implementado con respuestas simuladas; sin probar con claves reales. La ruta de Gemini y los ids de modelos no se han comprobado contra los servicios reales |
+| Otros proveedores | No implementado |
 | Registro de capacidades por modelo | No implementado |
-| Router automático entre niveles | No implementado |
+| Router automático entre niveles | Parcial: modo Automático con clasificación de tarea en 3 niveles, filtro por permisos y prioridad Ahorro o Calidad (`RouterTests`). Sin niveles 0 y 4, ni calidad medida |
 | Caché, compresión, índices, resúmenes incrementales | No implementado |
-| Límites diarios, semanales o mensuales | No implementado |
+| Límites diarios, semanales o mensuales | No implementado (solo pausa breve tras un 429) |
 | `LOCK_PAID_APIS=true` | Parcial: el bloqueo existe con otro nombre (`VACORE_ALLOW_REMOTE` y `VACORE_ALLOW_PAID`) |
-| Fallback entre proveedores, circuit breakers | Parcial (respaldo de Anthropic en el servidor ante rechazos; sin fallback entre proveedores) |
+| Fallback entre proveedores, circuit breakers | Parcial: hasta 4 intentos dentro de la lista permitida y pausa por proveedor tras un fallo (`AutoEngineTests`); más el respaldo de Anthropic en el servidor |
 | Distinción entre consumo medido y estimado | Parcial (solo medido, cuando el proveedor lo informa) |
 
 ## 6. Tutor, aprendizaje y academia (secciones 8 a 13)
@@ -130,21 +131,21 @@ Ninguna fila está marcada como implementada sin evidencia. La columna "Evidenci
 
 ## 9. Puntuación según la sección 26
 
-Puntuación de **0 a 100**, asignada solo a lo verificado. En 0.1.0 era 16.
+Puntuación de **0 a 100**, asignada solo a lo verificado. En 0.1.0 era 16; en 0.2.0, 23.
 
 | Área | Máximo | Asignado | Motivo |
 |---|---|---|---|
 | IDE y experiencia de desarrollo | 10 | 4 | Tres paneles, proyecto nuevo, vista previa con consola, diff; sigue sin Monaco ni terminal (antes 2) |
-| Inteligencia artificial multimodelo | 10 | 3 | Ollama, OpenAI y Claude; Claude sin probar con clave real (antes 2) |
+| Inteligencia artificial multimodelo | 10 | 5 | Ollama, OpenAI, Claude y seis proveedores más con router y respaldo; todos los remotos sin probar con claves reales (antes 3) |
 | Ingeniería autónoma | 15 | 2 | Crear y reparar con errores reales, siempre con aprobación; sin verificación automática (antes 1) |
 | Arquitectura multiagente | 10 | 0 | Un agente a la vez |
 | Tutor inteligente | 15 | 4 | Lección estructurada, tres niveles, explicar selección, pregunta de comprobación; sin seguimiento del alumno (antes 1) |
 | Academia y evaluación | 10 | 0 | No existe |
 | Seguridad | 10 | 6 | Lo anterior más vista previa aislada sin red y clave separada, con pruebas (antes 5) |
-| Control de costos | 5 | 1 | Bloqueo de pago y conteo de tokens; sin presupuestos |
+| Control de costos | 5 | 2 | Bloqueo de pago, lista permitida por ejecución y conteo de tokens; sin presupuestos (antes 1) |
 | Integraciones | 5 | 0 | No existen |
 | Operación local y cloud | 5 | 1 | Solo local |
 | Rendimiento y estabilidad | 5 | 2 | Pruebas unitarias y recorrido completo en navegador; sin medición de rendimiento (antes 1) |
-| **Total** | **100** | **23** | |
+| **Total** | **100** | **26** | |
 
-La puntuación es subjetiva en parte, pero cada cifra tiene su motivo en la tabla anterior. Ninguna subida se basa en pruebas con un modelo real.
+La puntuación es subjetiva en parte, pero cada cifra tiene su motivo en la tabla anterior. Ninguna subida se basa en pruebas con un modelo real ni con claves reales.

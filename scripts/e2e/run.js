@@ -15,8 +15,10 @@ require('fs').mkdirSync(out, { recursive: true });
   page.on('response', r => { if (r.status() >= 400 && !fromPreview(r.url())) pageErrors.push('http ' + r.status() + ' ' + r.url()); });
   page.on('dialog', d => d.accept());
   await page.goto(base);
-  await page.waitForFunction(() => document.getElementById('health').textContent.includes('v0.2.0'));
+  await page.waitForFunction(() => document.getElementById('health').textContent.includes('v0.3.0'));
   step('Studio loaded: ' + await page.textContent('#health'));
+  if (await page.inputValue('#provider') !== 'auto') throw Error('default provider should be auto');
+  await page.selectOption('#provider', 'ollama');
 
   await page.click('#newProject');
   await page.fill('#newName', 'Calculadora de propinas');
@@ -81,6 +83,30 @@ require('fs').mkdirSync(out, { recursive: true });
   await page.waitForFunction(() => document.getElementById('lesson').textContent.includes('Seleccionaste'), null, { timeout: 8000 });
   step('Reload restores the last run in the Tutor panel');
 
+  // Automatic routing. With no cloud provider ticked, everything stays on Ollama.
+  await page.selectOption('#provider', 'auto');
+  if (!(await page.isDisabled('#model'))) throw Error('model picker should be disabled in auto mode');
+  if (await page.isHidden('#autoBox')) throw Error('auto box should be visible');
+  const enabled = await page.$$eval('#autoProviders input', xs => xs.map(x => x.disabled));
+  if (enabled.filter(d => !d).length !== 1) throw Error('only groq should be selectable, got ' + enabled);
+  await page.selectOption('#mode', 'review');
+  await page.fill('#objective', 'Revisa mi proyecto');
+  await page.click('#run');
+  await page.waitForFunction(() => !document.getElementById('route').hidden);  // the previous run has no route
+  const local = await page.textContent('#route');
+  if (!local.includes('✓ ollama') || local.includes('groq')) throw Error('auto without cloud must use only ollama: ' + local);
+  step('Auto, no cloud allowed: ' + local.replace(/\s+/g, ' ').trim());
+
+  // Allow Groq (simulated 429): the harness tries it first, then falls back to Ollama.
+  await page.check('#autoProviders input:not([disabled])');
+  await page.check('#consent');
+  await page.click('#run');
+  await page.waitForFunction(() => document.getElementById('route').textContent.includes('groq') && document.getElementById('runState').textContent.includes('Completado'));
+  const routed = await page.textContent('#route');
+  if (!routed.includes('✗ groq/llama-fake') || !routed.includes('✓ ollama')) throw Error('fallback route not shown: ' + routed);
+  step('Auto with Groq allowed: ' + routed.replace(/\s+/g, ' ').trim());
+  await page.screenshot({ path: out + '/4-auto.png' });
+
   if (pageErrors.length) throw Error('Studio page errors: ' + pageErrors.join(' | '));
   step('No errors in the studio page itself');
 
@@ -88,6 +114,7 @@ require('fs').mkdirSync(out, { recursive: true });
   hi.on('dialog', d => d.accept());
   await hi.goto(base);
   await hi.waitForFunction(() => document.getElementById('runState') && document.getElementById('tree').textContent.includes('app.js'));
+  await hi.selectOption('#provider', 'ollama');
   await hi.selectOption('#mode', 'builder');
   await hi.fill('#objective', 'Una calculadora de propinas');
   await hi.click('text=app.js');

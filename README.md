@@ -1,4 +1,4 @@
-# VACORE Studio 0.2.0
+# VACORE Studio 0.3.0
 
 Estudio **local-first** para crear aplicaciones web pequeñas a partir de una descripción, verlas funcionar y entender su código. Tiene tres paneles siempre visibles:
 
@@ -30,7 +30,7 @@ También puedes hacer doble clic en `INICIAR-VACORE.bat`. Si el navegador no se 
    - **Guiado**: te da pistas sin darte la solución completa.
 6. Puedes revertir cualquier cambio aplicado con **Revertir**, siempre que no hayas editado el archivo después.
 
-Las acciones disponibles son Crear proyecto, Modificar, Reparar, Explicar, Arquitecto y Revisar. Las tres últimas no escriben archivos. Para trabajar sobre un proyecto que ya tienes, usa **Abrir carpeta existente**, mejor sobre una copia.
+El proveedor por defecto es Automático: sin marcar nada en la nube, equivale a usar solo Ollama. Las acciones disponibles son Crear proyecto, Modificar, Reparar, Explicar, Arquitecto y Revisar. Las tres últimas no escriben archivos. Para trabajar sobre un proyecto que ya tienes, usa **Abrir carpeta existente**, mejor sobre una copia.
 
 ### Límites de la vista previa
 
@@ -47,6 +47,43 @@ ollama pull qwen2.5-coder:3b
 ```
 
 Mantén Ollama abierto y pulsa el botón ↻ junto a Modelo. Los modelos pequeños (de 1B a 3B) pueden producir apps incompletas o un JSON inválido. Si ocurre, reintenta o usa un modelo mayor, por ejemplo `qwen2.5-coder:7b` si tu equipo lo soporta. Si quieres que todo se quede en tu equipo, desactiva las funciones cloud de Ollama.
+
+## Modo Automático y más modelos en la nube
+
+En **Proveedor → Automático**, VACORE elige el modelo para cada tarea y, si uno falla, prueba el siguiente.
+
+- **Por defecto solo usa Ollama en tu PC.** Para permitirle escalar a la nube, marca los proveedores en «Nube permitida» y la casilla de autorización. VACORE nunca usa uno que no hayas marcado, ni siquiera como respaldo.
+- Clasifica la tarea en nivel 1, 2 o 3 según el tipo de acción, la longitud del objetivo, si trata un tema avanzado y cuánto contexto lleva. Escoge el más barato que alcance ese nivel (prioridad **Ahorro**), o el más fuerte (prioridad **Calidad**).
+- Muestra en el panel Tutor qué nivel decidió, por qué y la cadena de intentos, por ejemplo `✗ groq → ✓ ollama`.
+- Si un proveedor devuelve un límite (429) queda en pausa unos minutos.
+
+Proveedores disponibles, todos bloqueados hasta que los configures:
+
+| Proveedor | Plan | Clave | Modelos |
+|---|---|---|---|
+| Groq | Gratis con límites | `GROQ_API_KEY` | `VACORE_GROQ_MODELS` |
+| Gemini | Gratis con límites | `GEMINI_API_KEY` | `VACORE_GEMINI_MODELS` |
+| OpenRouter | `:free` gratis; el resto de pago | `OPENROUTER_API_KEY` | `VACORE_OPENROUTER_MODELS` |
+| Mistral | Gratis con límites | `MISTRAL_API_KEY` | `VACORE_MISTRAL_MODELS` |
+| DeepSeek | De pago | `DEEPSEEK_API_KEY` | `VACORE_DEEPSEEK_MODELS` |
+| Cerebras | Créditos de prueba, luego de pago | `CEREBRAS_API_KEY` | `VACORE_CEREBRAS_MODELS` |
+
+Ejemplo con Groq. Copia el id exacto del modelo desde la consola de Groq: VACORE no lo inventa, porque los ids cambian.
+
+```powershell
+$env:VACORE_ALLOW_REMOTE = '1'
+$env:GROQ_API_KEY = 'TU_CLAVE'
+$env:VACORE_GROQ_MODELS = 'ID_DEL_MODELO'
+python start.py
+```
+
+- Varios modelos van separados por comas. Para indicar su fuerza de 1 a 3, añade `@N`: `VACORE_GROQ_MODELS='modelo-grande@3,modelo-chico@1'`. Sin `@N`, VACORE supone un valor por proveedor (ver `docs/MODEL_ROUTING.md`).
+- Los de pago (DeepSeek, Cerebras y los modelos de OpenRouter sin `:free`) exigen además `$env:VACORE_ALLOW_PAID = '1'`.
+- **Privacidad:** en los planes gratis de Gemini y Mistral el proveedor puede usar tus datos. No los marques con código privado. Un plan «gratis» puede cobrar si tu cuenta tiene facturación activa.
+- Las direcciones de los proveedores están fijas en el código y las claves nunca se muestran ni se guardan.
+- Nada de esto se ha probado con claves reales. Se probó con respuestas simuladas. La dirección de Gemini y los ids de modelos hay que verificarlos en tu primer uso.
+
+Claude Code y Codex todavía no están conectados: necesitan una copia aislada del proyecto (ver `docs/MODEL_ROUTING.md`).
 
 ## Claude (de pago, bloqueado por defecto)
 

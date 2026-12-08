@@ -39,13 +39,13 @@ La versión 0.1.0 cumple lo que documenta: editor, propuesta revisable, aprobaci
 
 ---
 
-# Verificación de VACORE Studio 0.2.0
+# Verificación de VACORE Studio 0.2.0 y 0.3.0
 
 Fecha: 2026-12-08. Entorno: contenedor Linux, Python 3.13, Node 22, Chromium con Playwright.
 
 | # | Comprobación | Resultado |
 |---|---|---|
-| 1 | `python3 -m unittest discover -s tests -v` | **22 pruebas, OK** |
+| 1 | `python3 -m unittest discover -s tests -v` | **46 pruebas, OK** (22 de 0.2.0 y 24 de proveedores, enrutador y respaldo en 0.3.0) |
 | 2 | `node --check web/app.js` | Sin errores |
 | 3 | Recorrido en navegador `scripts/e2e/` con modelo simulado | **OK**: crear, construir, aplicar, error visible con mensaje real, `fetch` externo bloqueado, reparar, resultado correcto (12.00 y 92.00), iframe aislado, explicar selección, sin errores en el estudio |
 | 4 | Vista previa abierta como página principal | Origen `null`; `fetch('/api/projects')` bloqueado |
@@ -57,6 +57,8 @@ Fecha: 2026-12-08. Entorno: contenedor Linux, Python 3.13, Node 22, Chromium con
 
 ## Qué no se ha verificado
 
-- 0.2.0 en Windows.
+- 0.3.0 en Windows. (0.2.0 sí funcionó en Windows con Ollama, según capturas del usuario.)
+- Los seis proveedores nuevos con claves reales: la ruta de Gemini y los ids de modelos no se han comprobado contra los servicios. Las pruebas usan respuestas simuladas.
+- La calidad de las decisiones del enrutador: no hay banco de pruebas.
 - Ejecuciones con modelos reales (Ollama, Claude, OpenAI) y la calidad de las apps y lecciones que producen.
 - Navegadores distintos de Chromium.

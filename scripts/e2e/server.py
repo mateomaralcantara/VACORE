@@ -8,6 +8,7 @@ sys.path.insert(0, repo)
 from vacore import server as srv_mod
 from vacore.core import Store
 from vacore.engine import Engine
+from vacore.providers import ProviderError, COMPAT
 
 INDEX = '''<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Propinas</title><link rel="stylesheet" href="style.css"></head>
@@ -34,6 +35,8 @@ actualizr();
 APP_FIXED = APP_BUG.replace("fetch('https://example.com/tasas').catch(() => console.warn('Sin conexión externa'));\n", '').replace('actualizr();', 'actualizar();')
 
 def fake(provider, model, messages, consent):
+    if provider == 'groq':  # simulated rate limit, to exercise the automatic fallback
+        raise ProviderError('Proveedor respondió HTTP 429 (límite de uso alcanzado).', 429)
     data = json.loads(messages[1]['content'])
     mode_builder = 'desde cero' in messages[0]['content']
     if data.get('selection'):
@@ -59,9 +62,13 @@ def fake(provider, model, messages, consent):
                            'check_question': '¿Qué archivo cambiarías para poner los números en verde?'}}, {'input_tokens': 700, 'output_tokens': 1500, 'cost_usd': None}
     return {'answer': 'Sin cambios.', 'plan': [], 'changes': []}, {}
 
-srv_mod.models = lambda: {'ollama': {'available': True, 'models': ['qwen2.5-coder:3b']}, 'openai': {'available': False, 'model': '', 'paid': True},
-                          'anthropic': {'available': False, 'model': 'claude-opus-5-5', 'sdk_installed': False, 'paid': True}, 'paid_locked': True}
+MODELS = {'ollama': {'available': True, 'models': ['qwen2.5-coder:3b']}, 'openai': {'available': False, 'model': '', 'paid': True},
+          'anthropic': {'available': False, 'model': 'claude-opus-5-5', 'sdk_installed': False, 'paid': True},
+          'compat': {pid: {'label': pid, 'available': pid == 'groq', 'models': ['llama-fake'] if pid == 'groq' else [], 'strengths': {'llama-fake': 2},
+                           'configured_models': [], 'class': COMPAT[pid]['cls'], 'missing': [] if pid == 'groq' else [COMPAT[pid]['key']], 'note': ''} for pid in COMPAT},
+          'paid_locked': False}
+srv_mod.models = lambda: MODELS
 server = srv_mod.Server(port, Store(work / 'state.sqlite3'))
-server.engine = Engine(server.store, fake)
+server.engine = Engine(server.store, fake, lambda: MODELS)
 print('ready', flush=True)
 server.serve_forever()

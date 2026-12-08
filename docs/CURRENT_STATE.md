@@ -1,17 +1,24 @@
-# Estado actual verificado — VACORE Studio 0.2.0
+# Estado actual verificado — VACORE Studio 0.3.0
 
-Fecha: 2026-12-08. Base anterior: `fb67c82` (0.1.0 más documentos de la Fase 0).
+Fecha: 2026-12-08. Base anterior: 0.2.0 (`05118ee`).
 Método: lectura del código, pruebas unitarias y un recorrido completo en navegador (Chromium con Playwright) con un modelo simulado, todo en Linux.
 
 ## Inventario
 
 | Elemento | Valor |
 |---|---|
-| Backend | `vacore/core.py` (250 líneas), `vacore/engine.py` (226), `vacore/server.py` (136) |
-| Frontend | `web/index.html` (145), `web/app.js` (448), `web/style.css` (161) |
-| Pruebas | `tests/test_core.py`: 22 pruebas. `scripts/e2e/`: recorrido en navegador (opcional, requiere Node y Playwright) |
+| Backend | `vacore/core.py` (250 líneas), `vacore/engine.py` (295), `vacore/server.py` (136), `vacore/providers.py` (80), `vacore/router.py` (81) |
+| Frontend | `web/index.html` (167), `web/app.js` (525), `web/style.css` (173) |
+| Pruebas | `tests/test_core.py` (22) y `tests/test_routing.py` (24): 46 en total. `scripts/e2e/`: recorrido en navegador (opcional, requiere Node y Playwright) |
 | Dependencias de ejecución | Solo biblioteca estándar de Python. Opcional: SDK `anthropic` para usar Claude |
 | Almacenamiento | SQLite en `.vacore/state.sqlite3` (ignorado por Git). Proyectos nuevos en `~/VACORE-Proyectos` o `VACORE_PROJECTS_DIR` |
+
+## Novedades de 0.3.0
+
+- **Seis proveedores más** con una sola interfaz (chat completions compatible con OpenAI): Groq, Gemini, OpenRouter, Mistral, DeepSeek y Cerebras. Direcciones fijas en el código; modelos y claves por variables de entorno; bloqueados por defecto.
+- **Modo Automático** (proveedor por defecto): clasifica la tarea, elige entre Ollama y los proveedores que el usuario marcó para esa ejecución, y prueba el siguiente si uno falla. Sin proveedores marcados, solo usa Ollama. La interfaz muestra el nivel, los motivos y la cadena de intentos.
+- Los errores de proveedor conservan el código HTTP (sin mostrar el cuerpo), lo que permite pausar un proveedor tras un 429.
+- El recorrido en navegador cubre el modo Automático, con un Groq simulado que devuelve 429 y el respaldo en Ollama.
 
 ## Novedades de 0.2.0
 
@@ -58,10 +65,10 @@ Todas las rutas `/api/*` exigen `X-Vacore-Token`. Los POST exigen `Origin` local
 
 | Comprobación | Resultado | Entorno |
 |---|---|---|
-| `python -m unittest discover -s tests -v` | 22 pruebas, OK | Python 3.13, Linux |
+| `python -m unittest discover -s tests -v` | 46 pruebas, OK | Python 3.13, Linux |
 | `node --check web/app.js` | Sin errores | Node 22, Linux |
 | Recorrido en navegador (`scripts/e2e/`) | OK (ver detalle abajo) | Chromium, Linux, modelo simulado |
-| 0.1.0 en Windows con Ollama | La interfaz arrancó y detectó `qwen3:1.7b` (captura del usuario) | Windows; 0.2.0 no probada ahí |
+| 0.2.0 en Windows con Ollama | Crear una calculadora de propinas con `qwen2.5-coder:3b` funcionó (capturas del usuario) | Windows; 0.3.0 no probada ahí |
 
 El recorrido en navegador hace y comprueba estos pasos:
 
@@ -72,11 +79,16 @@ El recorrido en navegador hace y comprueba estos pasos:
 5. Comprueba el cálculo: 80 con un 15 % da 12.00 y 92.00.
 6. Comprueba que el iframe no puede leer el estudio.
 7. Explica una selección.
-8. Confirma que la página del estudio no tiene errores propios.
+8. Recarga la página y comprueba que la última ejecución reaparece.
+9. En modo Automático sin nube permitida, comprueba que solo se usa Ollama.
+10. Permite un Groq simulado que devuelve 429 y comprueba el respaldo en Ollama.
+11. Confirma que la página del estudio no tiene errores propios.
 
 ## Lo que no está verificado
 
-- 0.2.0 en Windows real.
+- 0.3.0 en Windows real.
+- Cualquier proveedor de nube con una clave real: los adaptadores y el enrutador se probaron solo con respuestas simuladas. Rutas, ids de modelos y cuotas no están comprobados.
+- Que las reglas del enrutador elijan bien: los niveles y los umbrales son un primer ajuste sin medir.
 - Cualquier modelo real: la calidad de las apps y de las lecciones con Ollama (modelos de 1B a 3B) o con Claude no se ha medido.
 - Llamadas reales a Claude u OpenAI (solo SDK y respuestas simuladas).
 - Python 3.11 y 3.12 (solo se probó 3.13). Navegadores distintos de Chromium.

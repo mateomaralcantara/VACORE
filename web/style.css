@@ -159,3 +159,15 @@ dialog .toolbar { padding: 14px 0 0; }
   .workspace { grid-template-columns: 1fr; }
   .workspace > .column:first-child { grid-row: auto; }
 }
+
+/* Automatic routing */
+.auto-box { grid-column: 1 / -1; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: rgba(255,255,255,.02); }
+.auto-box[hidden] { display: none; }
+.auto-head { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-size: 12px; }
+.auto-head .inline { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 0 auto; }
+.auto-list { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 6px; }
+.auto-list .check { margin: 0; }
+.auto-list .check.off { opacity: .55; }
+.route { margin: 0 12px 8px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; font-size: 12px; color: #b9c8d8; line-height: 1.5; }
+.route[hidden] { display: none; }
+.route .ok { color: #94e6d5; } .route .bad { color: var(--bad); } .route .warn { color: var(--warn); }
