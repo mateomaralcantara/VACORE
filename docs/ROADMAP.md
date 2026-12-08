@@ -22,6 +22,15 @@
 7. Evaluación independiente, Arena, benchmarks reproducibles y evolución controlada. Las pruebas de sintaxis actuales no certifican seguridad ni calidad funcional.
 8. Autenticación multiusuario, aislamiento por organización, permisos granulares, auditoría y despliegue empresarial. No publicar el servidor local en Internet.
 
+## Registro de cambios
+
+- **2026-12-08 · Fase 0 (auditoría).** Se añadieron los documentos de diagnóstico en `docs/`: estado actual, matriz de capacidades, informe de verificación, arquitectura, plan de implementación, seguridad, enrutamiento de modelos, control de costos y motor de aprendizaje. Sin cambios de código.
+  - Pruebas: 15 de 15 OK (Python 3.13, Linux). `node --check web/app.js` sin errores.
+  - Verificación en Windows: la interfaz arranca y detecta Ollama (reportado por el usuario).
+  - Bloqueos: decisión sobre la base del proyecto (VACORE o VACoder); licencia de VACoder sin archivo `LICENSE`; presupuesto y proveedores autorizados.
+  - Puntuación de la especificación 2.0: 16 de 100 (ver `docs/FEATURE_MATRIX.md`, sección 9).
+  - Siguiente fase propuesta: Fase 1, verificación funcional (ejecutar pruebas del proyecto con lista blanca y sin `shell=True`).
+
 ## Criterio de migración
 
 Cada componente migrado debe tener pruebas antes y después, inventario de funcionalidad, evidencia y rollback. No marcar completado por la existencia de carpetas o botones. Primero lograr paridad de programación/Tutor y luego ampliar la plataforma.
