@@ -235,7 +235,7 @@ async function startRun(mode, objective, extra = {}) {
   state.pending = true; $('run').disabled = true;
   try {
     const r = await api(url('runs'), body);
-    renderLesson(null, 'El modelo está trabajando… Con modelos locales puede tardar varios minutos.');
+    renderLesson(null, 'El modelo está trabajando… Con modelos locales puede tardar varios minutos. El cronómetro de arriba indica que sigue activo.');
     await showRun(r.id);
   } finally {
     state.pending = false;
@@ -266,9 +266,15 @@ async function refreshRun(id) {
   }
   if (wasActive && r.status === 'failed') notice(r.error || 'La ejecución falló.', true);
 }
+// "3:05" since the run was created; shows the local model is still alive.
+function elapsed(created) {
+  const t = Date.parse(created); if (isNaN(t)) return '';
+  const sec = Math.max(0, Math.round((Date.now() - t) / 1000));
+  return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+}
 function renderRun() {
   const r = state.run, active = r && ['queued', 'running'].includes(r.status);
-  $('runState').textContent = r ? {queued: 'En cola', running: 'Trabajando…', completed: 'Completado', failed: 'Falló', cancelled: 'Cancelado', interrupted: 'Interrumpido'}[r.status] || r.status : 'Sin ejecución';
+  $('runState').textContent = r ? {queued: 'En cola', running: 'Trabajando…', completed: 'Completado', failed: 'Falló', cancelled: 'Cancelado', interrupted: 'Interrumpido'}[r.status] + (active ? ' ' + elapsed(r.created) : '') : 'Sin ejecución';
   $('run').disabled = !!active || state.pending; $('cancel').disabled = !active;
   $('events').textContent = r ? r.events.map(e => `${e.created} [${e.kind}] ${e.message}`).join('\n') : '';
   const u = r?.result?.usage;
@@ -301,7 +307,7 @@ function renderLesson(r, waiting) {
   }
   if (res.plan?.length) { box.append(el('h4', 'Plan')); const ol = el('ol'); res.plan.forEach(x => ol.append(el('li', x))); box.append(ol); }
   if (lesson?.check_question) { box.append(el('h4', 'Comprueba lo que aprendiste')); box.append(el('p', lesson.check_question, 'question')); }
-  if (!box.children.length) box.append(el('p', 'Sin explicación en esta respuesta.', 'muted'));
+  if (!box.children.length) box.append(el('p', 'El modelo no incluyó explicación en esta respuesta (suele pasar con modelos locales pequeños). Selecciona código y pulsa «Explicar selección», o escribe una pregunta abajo.', 'muted'));
 }
 
 // ---------- changes ----------
@@ -333,6 +339,8 @@ async function openChange(id) {
 }
 async function afterWrite(path) {
   await refreshRun(state.runId); await loadTree();
+  // The project now has files: the next request modifies it instead of creating it from scratch.
+  if ($('mode').value === 'builder' && state.tree.length) { $('mode').value = 'coder'; updateRunLabel(); }
   if (path && state.file?.path === path && !state.dirty) { try { await openFile(path); } catch { closeEditor(); } }
   refreshPreview();
 }
