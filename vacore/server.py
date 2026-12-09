@@ -112,13 +112,18 @@ class Handler(BaseHTTPRequestHandler):
         try: self.dispatch(method)
         except Conflict as ex: self.send(409,{'error':str(ex)})
         except (VacoreError,ValueError,KeyError,TypeError,FileNotFoundError,PermissionError) as ex: self.send(400,{'error':str(ex)[:500]})
-        except (BrokenPipeError,ConnectionResetError): pass
-        except Exception: self.send(500,{'error':'Error interno. Revisa permisos y configuración local.'})
+        except ConnectionError: pass  # Browser closed the tab or reloaded mid-response (WinError 10053/10054, EPIPE).
+        except Exception:
+            try: self.send(500,{'error':'Error interno. Revisa permisos y configuración local.'})
+            except ConnectionError: pass
     def do_GET(self): self.handle_method('GET')
     def do_POST(self): self.handle_method('POST')
 
 class Server(ThreadingHTTPServer):
     daemon_threads=True
+    def handle_error(self,request,client_address):
+        if isinstance(sys.exc_info()[1],ConnectionError): return  # Client left; nothing to report.
+        super().handle_error(request,client_address)
     def __init__(self,port,store):
         super().__init__(('127.0.0.1',port),Handler); self.store=store; self.engine=Engine(store); self.token=secrets.token_hex(32); self.preview_key=secrets.token_hex(16)
 

@@ -217,4 +217,18 @@ class StudioTests(unittest.TestCase):
             with urllib.request.urlopen(req, timeout=3) as r: self.assertEqual(r.status, 201); self.assertTrue(Path(json.loads(r.read())['root']).is_dir())
         finally: srv.shutdown(); srv.server_close(); t.join()
 
+class DisconnectTests(unittest.TestCase):
+    def test_client_abort_is_silent(self):
+        # Windows raises ConnectionAbortedError (WinError 10053) when the browser closes mid-response.
+        from vacore.server import Handler
+        h=Handler.__new__(Handler); sent=[]
+        h.send=lambda *a,**k: sent.append(a)
+        for exc in (ConnectionAbortedError(), ConnectionResetError(), BrokenPipeError()):
+            def boom(method,exc=exc): raise exc
+            h.dispatch=boom; h.handle_method('GET')
+        self.assertEqual(sent,[])
+        def internal(method): raise RuntimeError('x')
+        def dead(*a,**k): raise ConnectionAbortedError()
+        h.dispatch=internal; h.send=dead; h.handle_method('GET')  # 500 reply to a gone client must not raise
+
 if __name__=='__main__': unittest.main()
