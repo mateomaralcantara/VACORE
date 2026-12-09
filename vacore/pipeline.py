@@ -19,7 +19,8 @@ AUTONOMY = {'pasos': {'spec', 'plan', 'step', 'review', 'fix', 'polish'}, 'punto
 ROLE_TIER = {'producto': 2, 'arquitecto': 3, 'constructor': 2, 'probador': 2, 'revisor': 3, 'corrector': 2, 'pulido': 2, 'docs': 1}
 DEFAULT_CALLS, MAX_CALLS = 40, 150
 DEFAULT_ROUNDS, MAX_ROUNDS = 3, 10
-CONTEXT_BYTES = 40_000
+CONTEXT_BYTES = 110_000   # what a model stage may read; a 60-90 KB app.js must fit (earlier 40 KB hid it from the Corrector)
+STATIC_BYTES = 600_000    # local checks cost nothing, so they always see every project file
 TEST_OPS = ('click', 'type', 'expect_text', 'expect_value', 'expect_exists', 'expect_count', 'wait')
 SELECTOR = re.compile(r'^[#.\w\[\]=\s>~+:*,"\'()\-]{1,120}$')
 ACTIVE = ('running', 'waiting')
@@ -32,6 +33,15 @@ class Cancelled(Exception): pass
 
 def _txt(v, n): return v.strip()[:n] if isinstance(v, str) else ''
 def _list(v, n, m): return [_txt(x, m) for x in v[:n] if isinstance(x, str) and x.strip()] if isinstance(v, list) else []
+def _fit(files, limit):
+    """Files (already in priority order) that fit a model's budget, plus the names left out: nothing is dropped silently."""
+    out = {}; total = 0; left = []
+    for p, t in files.items():
+        n = len(t.encode('utf-8'))
+        if total + n > limit: left.append(p); continue
+        out[p] = t; total += n
+    return out, left
+
 def _digest(files): return hashlib.sha256(json.dumps(sorted(files.items()), ensure_ascii=False).encode()).hexdigest()[:16]
 
 class Pipeline:
@@ -368,14 +378,14 @@ class Pipeline:
         return {'tests': tests, 'summary': f'{len(tests)} prueba(s)'}
 
     def _st_verify(self, pl):
-        files = self._read_all(pl, 60_000); pl['code_hash'] = _digest(files)
+        files = self._read_all(pl, STATIC_BYTES); pl['code_hash'] = _digest(files)
         pl['static'] = staticcheck.check(files) + pl['apply_failures']
         auto = [c for c in pl['criteria'] if c['check'] == 'auto']
         if pl['tests'] is None:
             pl['tests'] = []
             if auto and 'index.html' in files:
                 try:
-                    res, run = self._call(pl, 'probador', {'criterios': auto, 'files': [{'path': p, 'content': t} for p, t in files.items() if p.endswith(('.html', '.js'))]},
+                    res, run = self._call(pl, 'probador', {'criterios': auto, 'files': [{'path': p, 'content': t} for p, t in _fit({p: t for p, t in files.items() if p.endswith(('.html', '.js'))}, CONTEXT_BYTES)[0].items()]},
                                           lambda o, r: self._v_tests(o, r, {c['id'] for c in auto}), 'review', text=pl['spec']['summary'] + ' ' + ' '.join(c['text'] for c in auto))
                     pl['tests'] = res['tests']; self._log(pl, f"{len(pl['tests'])} prueba(s) automáticas preparadas.")
                 except VacoreError as e: self._log(pl, 'No se pudieron generar pruebas automáticas: ' + str(e)[:200])
@@ -429,8 +439,8 @@ class Pipeline:
         return {'verdict': 'cambios' if blocking else 'aprobado', 'findings': findings, 'summary': f"{'Cambios necesarios' if blocking else 'Aprobado'}: {len(findings)} hallazgo(s)."}
 
     def _st_review(self, pl):
-        files = self._read_all(pl, 60_000)
-        data = {'especificacion': pl['spec'], 'criterios': pl['criteria'], 'resultado_de_pruebas': (pl['verify'] or {}).get('results', []), 'hallazgos_estaticos': pl['static'], 'files': [{'path': p, 'content': t} for p, t in files.items()]}
+        files = self._read_all(pl, STATIC_BYTES); shown, left = _fit(files, CONTEXT_BYTES)
+        data = {'especificacion': pl['spec'], 'criterios': pl['criteria'], 'resultado_de_pruebas': (pl['verify'] or {}).get('results', []), 'hallazgos_estaticos': pl['static'], 'files': [{'path': p, 'content': t} for p, t in shown.items()], **({'archivos_no_incluidos_por_tamaño': left} if left else {})}
         res, run = self._call(pl, 'revisor', data, self._v_review, 'review', text=pl['spec']['summary'], avoid=tuple(pl['built_by']))
         pl['findings'] = res['findings']; pl['review_round'] += 1; pl['reviewed_hash'] = _digest(files); blocking = [f for f in res['findings'] if f['severity'] != 'baja']
         self._log(pl, 'Revisión: ' + res['summary'])
@@ -455,8 +465,9 @@ class Pipeline:
         if not fails: pl['stage'] = 'verify'; return
         first = [f.get('file') for f in fails if f.get('file')]; files = self._read_all(pl, CONTEXT_BYTES, first)
         ctx = [{'path': p, 'content': t} for p, t in files.items()]; w = self._ws(pl); cx = [w.read(p) for p in files]
+        left = [f['path'] for f in w.tree()['files'] if f['path'] not in files]
         rnd = pl['fix_round']; tier = min(3, 2 + rnd)
-        data = {'especificacion': {k: pl['spec'][k] for k in ('title', 'summary', 'constraints')}, 'fallos': fails, 'historial_de_arreglos': pl['history'][-4:], 'ronda': f'{rnd + 1} de {req["max_fix_rounds"]}', 'files': ctx}
+        data = {'especificacion': {k: pl['spec'][k] for k in ('title', 'summary', 'constraints')}, 'fallos': fails, 'historial_de_arreglos': pl['history'][-4:], 'ronda': f'{rnd + 1} de {req["max_fix_rounds"]}', 'files': ctx, **({'archivos_no_incluidos_por_tamaño': left} if left else {})}
         text = ' '.join(f['detail'] for f in fails)[:600] + ' ' + pl['spec']['summary']
         norm, run = self._call(pl, 'corrector', data, self._edit_validator(pl, cx), 'debug', text=text, tier=tier, priority='calidad' if rnd >= 1 else None)
         pl['fix_round'] += 1; pl['history'].append({'round': pl['fix_round'], 'answer': norm['answer'][:400], 'files': [c['path'] for c in norm['changes']]})

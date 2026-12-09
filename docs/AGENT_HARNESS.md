@@ -61,3 +61,13 @@ Sirve para comparar modelos y cambios de prompts con datos. No prueba que las ap
 - Verificado: 21 pruebas del orquestador con un modelo simulado (flujo completo, puertas, Corrector, presupuesto, pulido revertido, reinicio, API) y un recorrido en Chromium real donde las pruebas fallan por un error de lógica verdadero, el Corrector lo arregla, vuelven a pasar y se emite el informe.
 - **No verificado:** ningún modelo real ha ejecutado el proceso. La calidad de los prompts, los niveles por rol y los límites son suposiciones iniciales; el banco existe para ajustarlos.
 - **Fuera de alcance por ahora:** solo apps web de HTML, CSS y JavaScript (lo único que puede probarse en la vista previa). Backends y Python necesitan un sandbox de ejecución, y Claude Code y Codex necesitarían una copia aislada del proyecto: no están implementados.
+
+
+## Presupuesto de lectura de archivos (corregido tras la primera prueba con un modelo real)
+
+Primera ejecución con un modelo real: un `app.js` de más de 40 KB quedaba fuera de lo que leían el Probador, el Revisor y el Corrector, y la comprobación estática afirmaba que «app.js no existe». El Corrector gastó sus tres rondas sin poder ver ni reemplazar el archivo.
+
+Ahora:
+- Las comprobaciones locales (estáticas) leen **todos** los archivos (hasta 600 KB): no cuestan llamadas.
+- Los agentes leen hasta 110 KB y, si algún archivo no cabe, reciben `archivos_no_incluidos_por_tamaño` en lugar de que se descarte en silencio.
+- Los prompts de construcción piden archivos de menos de 50 KB (divide el JavaScript en varios).

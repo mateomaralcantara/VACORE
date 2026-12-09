@@ -28,7 +28,8 @@ class Script:
                 'steps': [{'title': 'Estructura', 'files': ['index.html', 'style.css'], 'covers': ['C3']}, {'title': 'Lógica', 'files': ['app.js'], 'covers': ['C1', 'C2']}]}
     def constructor(self, d):
         if d['paso_actual']['id'] == 'S1': return {'answer': 'ok', 'plan': [], 'changes': [{'path': 'index.html', 'content': INDEX}, {'path': 'style.css', 'content': CSS}]}
-        return {'answer': 'ok', 'plan': [], 'changes': [{'path': 'app.js', 'content': APP_BUG if self.kw.get('bug', True) else APP_OK}]}
+        pad = '\n// ' + 'x' * 70_000 + '\n' if self.kw.get('big') else ''
+        return {'answer': 'ok', 'plan': [], 'changes': [{'path': 'app.js', 'content': (APP_BUG if self.kw.get('bug', True) else APP_OK) + pad}]}
     def probador(self, d):
         return {'tests': [{'criterion': 'C1', 'name': 'suma 2+3', 'steps': [{'do': 'type', 'sel': '#a', 'value': '2'}, {'do': 'type', 'sel': '#b', 'value': '3'}, {'do': 'click', 'sel': '#sumar'}, {'do': 'expect_text', 'sel': '#res', 'value': '5'}]},
                           {'criterion': 'C2', 'name': 'vacío', 'steps': [{'do': 'click', 'sel': '#sumar'}, {'do': 'expect_exists', 'sel': '#res'}]},
@@ -181,6 +182,19 @@ class PipelineTests(unittest.TestCase):
         self.make()
         for bad in ({'objective': ''}, {'objective': 'x', 'autonomy': 'loco'}, {'objective': 'x', 'verify': 'no'}, {'objective': 'x', 'provider': 'nube'}, {'objective': 'x', 'provider': 'ollama', 'model': ''}, {'objective': 'x', 'provider': 'groq', 'model': 'm', 'consent': False}):
             with self.assertRaises(VacoreError): self.pl.start(self.p['id'], {'provider': 'ollama', 'model': 'm', **bad})
+
+    def test_a_large_app_js_is_never_hidden_from_checks_or_agents(self):
+        # Regression: files over the old 40/60 KB budgets were skipped silently, so the static check
+        # claimed app.js did not exist and the Corrector could not even see (or replace) it.
+        self.make(big=True); v = self.start()
+        for _ in range(14):
+            if v['status'] != 'waiting' or v['waiting_for'] == 'final_accept': break
+            v = self.browse() if v['waiting_for'] == 'browser_verify' else self.approve()
+        self.assertFalse([f for f in v['static'] if 'no existe' in f['problem']], v['static'])
+        for role in ('probador', 'revisor', 'corrector'):
+            sent = [d for r, d in self.script.calls if r == role]
+            self.assertTrue(sent, role)
+            self.assertIn('app.js', [f['path'] for f in sent[0]['files']], role)
 
 class HelpersTests(unittest.TestCase):
     def test_router_tier_override_and_avoid(self):
