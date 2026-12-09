@@ -681,7 +681,7 @@ async function loadHistory() {
     const req = JSON.parse(r.request), d = el('div', undefined, 'history-row');
     d.append(el('span', `${r.created} · ${r.status} · ${req.mode} · ${req.objective}`),
       btn('Abrir', async () => { setView('studio'); await showRun(r.id); renderLesson(state.run); }));
-    if (['failed', 'cancelled', 'interrupted'].includes(r.status) && req.mode !== 'manual')
+    if (['failed', 'cancelled', 'interrupted'].includes(r.status) && req.mode !== 'manual' && !req.pipeline)
       d.append(btn('Reintentar', async () => {
         const paid = isRemote(req.provider) || (req.auto_providers || []).length > 0;
         if (paid && !confirm('Nueva llamada a la nube. ¿Continuar?')) return;
