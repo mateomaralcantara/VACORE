@@ -45,4 +45,10 @@ class DoctorTests(unittest.TestCase):
         self.assertIn('IDs disponibles (1', text); self.assertNotIn('whisper', text)
         self.assertEqual(doctor._chat_ids('openrouter', ['x/y', 'x/z:free']), ['x/z:free'])
 
+    def test_claude_model_with_commas_is_flagged(self):
+        os.environ['VACORE_ANTHROPIC_MODEL'] = 'claude-sonnet-5-5,claude-opus-5-5'
+        self.assertTrue(any('UN solo modelo' in g for g in self.row('anthropic')['gaps']))
+        os.environ['VACORE_ANTHROPIC_MODEL'] = 'claude-sonnet-5-5'
+        self.assertFalse(any('UN solo modelo' in g for g in self.row('anthropic')['gaps']))
+
 if __name__ == '__main__': unittest.main()

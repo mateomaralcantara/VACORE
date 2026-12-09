@@ -12,5 +12,5 @@ echo Usando: %PY%
 echo.
 %PY% start.py --models
 echo.
-echo Copia los IDs que quieras a VACORE_<PROVEEDOR>_MODELS en tu .env (separados por comas, sin espacios).
+echo Copia los IDs que quieras a VACORE_NOMBRE_MODELS en tu .env (separados por comas, sin espacios).
 pause

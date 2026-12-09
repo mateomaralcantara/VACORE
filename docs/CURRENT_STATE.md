@@ -9,7 +9,7 @@ Método: lectura del código, pruebas unitarias y un recorrido completo en naveg
 |---|---|
 | Backend | `vacore/core.py` (250 líneas), `vacore/engine.py` (295), `vacore/server.py` (136), `vacore/providers.py` (80), `vacore/router.py` (81) |
 | Frontend | `web/index.html` (167), `web/app.js` (525), `web/style.css` (173) |
-| Pruebas | `tests/test_core.py` (23), `tests/test_routing.py` (24) y `tests/test_envfile.py` (8) y `tests/test_doctor.py` (5): 60 en total. `scripts/e2e/`: recorrido en navegador (opcional, requiere Node y Playwright) |
+| Pruebas | `tests/test_core.py` (23), `tests/test_routing.py` (24) y `tests/test_envfile.py` (8) y `tests/test_doctor.py` (6): 61 en total. `scripts/e2e/`: recorrido en navegador (opcional, requiere Node y Playwright) |
 | Dependencias de ejecución | Solo biblioteca estándar de Python. Opcional: SDK `anthropic` para usar Claude |
 | Almacenamiento | SQLite en `.vacore/state.sqlite3` (ignorado por Git). Proyectos nuevos en `~/VACORE-Proyectos` o `VACORE_PROJECTS_DIR` |
 
@@ -66,7 +66,7 @@ Todas las rutas `/api/*` exigen `X-Vacore-Token`. Los POST exigen `Origin` local
 
 | Comprobación | Resultado | Entorno |
 |---|---|---|
-| `python -m unittest discover -s tests -v` | 60 pruebas, OK | Python 3.13, Linux |
+| `python -m unittest discover -s tests -v` | 61 pruebas, OK | Python 3.13, Linux |
 | `node --check web/app.js` | Sin errores | Node 22, Linux |
 | Recorrido en navegador (`scripts/e2e/`) | OK (ver detalle abajo) | Chromium, Linux, modelo simulado |
 | 0.2.0 en Windows con Ollama | Crear una calculadora de propinas con `qwen2.5-coder:3b` funcionó (capturas del usuario) | Windows; 0.3.0 no probada ahí |

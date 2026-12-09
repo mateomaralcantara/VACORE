@@ -53,7 +53,7 @@
   - Siguiente paso propuesto: probar en Windows con `qwen2.5-coder:3b` y, si se autoriza, con Claude; después, verificación automática tras reparar (volver a cargar la vista previa y comprobar que no hay errores).
 
 - **2026-12-08 · VACORE Studio 0.3.0.** Más proveedores y modo Automático con respaldo.
-  - Pruebas: 60 de 60 OK (Python 3.13, Linux). `node --check web/app.js` sin errores. Recorrido en navegador OK, incluido el modo Automático con un proveedor simulado.
+  - Pruebas: 61 de 61 OK (Python 3.13, Linux). `node --check web/app.js` sin errores. Recorrido en navegador OK, incluido el modo Automático con un proveedor simulado.
   - Seguridad: en modo Automático solo se usan Ollama y los proveedores marcados con autorización; direcciones de proveedores fijas; las claves no aparecen en la API ni en los errores.
   - No verificado: Windows real, claves reales de cualquier proveedor, calidad de las decisiones del enrutador.
   - Puntuación de la especificación 2.0: 26 de 100 (antes 23).

@@ -54,6 +54,7 @@ def rows(live=False):
     if anthropic_sdk() is None: gaps.append('SDK: python -m pip install anthropic (dentro de tu .venv)')
     if not os.environ.get('ANTHROPIC_API_KEY'): gaps.append('ANTHROPIC_API_KEY (o una sesión iniciada con `ant auth login`)')
     row = {'id': 'anthropic', 'label': 'Claude', 'gaps': gaps, 'models': [claude_model()], 'live': None}
+    if ',' in claude_model(): row['gaps'] = gaps + ['VACORE_ANTHROPIC_MODEL admite UN solo modelo (ahora tiene varios separados por coma)']
     if live and remote and os.environ.get('ANTHROPIC_API_KEY'):
         row['live'] = _live(ANTHROPIC_BASE + '/models', {'x-api-key': os.environ['ANTHROPIC_API_KEY'], 'anthropic-version': '2023-06-01'}, row['models'])
     out.append(row)
