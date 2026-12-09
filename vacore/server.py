@@ -6,7 +6,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit, parse_qs, unquote
 from .core import Store, Workspace, VacoreError, Conflict, MODES, SKILLS, validate, projects_dir
 from .engine import Engine, models
-from . import __version__
+from . import __version__, envfile
 ROOT=Path(__file__).resolve().parent.parent
 WEB=ROOT/'web'
 
@@ -124,6 +124,7 @@ class Server(ThreadingHTTPServer):
 
 def main():
     parser=argparse.ArgumentParser(description='VACORE OS local'); parser.add_argument('--port',type=int,default=3015); parser.add_argument('--no-browser',action='store_true'); parser.add_argument('--data',default=str(ROOT/'.vacore'/'state.sqlite3')); args=parser.parse_args()
+    for line in envfile.describe(envfile.load(ROOT/'.env')): print(line,flush=True)
     try: server=Server(args.port,Store(args.data))
     except OSError as e: print('No se pudo iniciar:',e,file=sys.stderr); return 1
     url=f'http://127.0.0.1:{server.server_port}'

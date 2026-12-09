@@ -148,7 +148,7 @@ $env:VACORE_ALLOW_REMOTE = '1'
 $env:VACORE_ALLOW_PAID = '1'
 python start.py</pre>
       <p class="muted">En vez de <code>ant auth login</code> puedes definir <code>$env:ANTHROPIC_API_KEY</code>. Modelo por defecto: <code>claude-opus-5-5</code> (cámbialo con <code>VACORE_ANTHROPIC_MODEL</code>). Cada encargo pide tu confirmación. VACORE no calcula importes: revisa tu consumo en la consola de Anthropic.</p></div>
-    <div class="panel padded"><h2>Más modelos en la nube</h2><p>Groq, Gemini, OpenRouter, Mistral, DeepSeek y Cerebras. Ejemplo con Groq, en PowerShell antes de arrancar:</p>
+    <div class="panel padded"><h2>Más modelos en la nube</h2><p>Groq, Gemini, OpenRouter, Mistral, DeepSeek y Cerebras. Lo más cómodo es un archivo <code>.env</code> en la carpeta de VACORE (cópialo de <code>.env.example</code> y reinicia). También puedes usar PowerShell antes de arrancar:</p>
 <pre>$env:VACORE_ALLOW_REMOTE = '1'
 $env:GROQ_API_KEY = 'TU_CLAVE'
 $env:VACORE_GROQ_MODELS = 'ID_DEL_MODELO'

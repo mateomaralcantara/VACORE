@@ -30,6 +30,8 @@ Este documento describe lo que la aplicación hace hoy. Cada control indica si e
 | CORS en la vista previa | `Access-Control-Allow-Origin: *` solo en respuestas de `/preview/`, para leer mensajes de error reales. Esas respuestas ya son públicas para quien tenga la clave y no usan credenciales | `test_preview_http` |
 | Claude bloqueado por defecto | Mismas dos variables que OpenAI, SDK instalado, modelo autorizado, consentimiento y confirmación por ejecución. VACORE no lee ni guarda la clave: la toma el SDK de `ANTHROPIC_API_KEY` o del perfil de `ant auth login` | `test_claude_locked_by_default`, `test_claude_adapter_with_fake_sdk` |
 | Direcciones de proveedores fijas | Cada URL está en el código (`COMPAT`), sin variable que la cambie: una clave solo viaja a su proveedor | Revisado en código; `test_adapter_request_shape_and_result` comprueba la URL de Groq |
+| `.env` acotado | Solo `<carpeta de VACORE>/.env` (sin variable que apunte a otro sitio), nombres permitidos (`VACORE_*` y claves de proveedores), archivo normal sin enlace y de hasta 64 KB; lo ya definido en el entorno gana; nunca se escribe | `tests/test_envfile.py` |
+| Valores del `.env` nunca visibles | Solo se imprimen nombres: ni la consola, ni la API, ni los errores incluyen valores | `test_values_never_appear_in_output`; humo manual del arranque real |
 | Claves nunca visibles | `/api/models` y la interfaz solo indican qué falta configurar, nunca un valor | `test_models_never_expose_keys`, `test_models_endpoint_lists_all_providers_without_keys` |
 | Errores del proveedor sin cuerpo | El mensaje usa el código HTTP; el cuerpo no se muestra, porque algunos proveedores repiten parte de la clave | `test_http_error_text_never_includes_response_body` |
 | Proveedores de nube con permisos completos | Autorización en esa ejecución, modelo listado en `VACORE_<ID>_MODELS`, variables y clave presentes; los de pago o modelos de pago exigen `VACORE_ALLOW_PAID` | `test_adapter_refuses_without_every_permission`, `test_free_vs_paid_classes` |
@@ -44,13 +46,14 @@ Este documento describe lo que la aplicación hace hoy. Cada control indica si e
 2. **Secretos dentro de archivos permitidos.** La detección se basa en nombres y extensiones. Un `config.py` con una clave se envía si se selecciona.
 3. **Otros procesos locales.** Cualquier proceso del mismo usuario puede leer el token de la página y hacer peticiones. No hay aislamiento frente a software local hostil.
 4. **Modelo remoto recibe el contexto.** Al activar un proveedor de nube (OpenAI, Claude, Groq, Gemini, OpenRouter, Mistral, DeepSeek o Cerebras), los archivos seleccionados salen del equipo. El consentimiento es por ejecución, pero el usuario debe revisar qué archivos incluye.
-5. **Planes gratis y datos.** Gemini y Mistral pueden usar lo que envías para mejorar sus productos en el plan gratis. VACORE lo avisa, pero no puede impedirlo: no uses esos proveedores con código privado.
-6. **Cuenta con facturación.** Que VACORE trate a Groq, Gemini o Mistral como «gratis con límites» no impide un cobro si la cuenta o el proyecto del proveedor tiene facturación activa. VACORE no puede verlo.
-7. **Base de datos sin cifrar.** `.vacore/state.sqlite3` contiene código y notas en texto plano. Está excluida de Git, pero cualquiera con acceso al disco la puede leer.
-8. **Sin registro de auditoría.** No hay registro persistente de quién aprobó qué. El historial de ejecuciones sí conserva eventos.
-9. **El código generado se ejecuta en tu navegador.** La vista previa aísla el iframe y le quita la red, pero el JavaScript generado consume CPU y puede abrir diálogos. Si una app se bloquea, recarga el estudio. El botón de abrir en ventana nueva muestra la app fuera del estudio con el mismo aislamiento y sin red.
-10. **Respaldo de Claude.** Con los modelos de respaldo activados, una petición rechazada puede completarse con otro modelo de Anthropic y facturarse a su precio. El modelo que respondió se muestra en el panel Tutor.
-11. **Sin ejecución aislada de procesos.** Cuando se añada ejecución de pruebas, debe hacerse en un sandbox (Docker o equivalente), no en el sistema anfitrión.
+5. **Claves en texto plano.** Si usas `.env`, las claves quedan sin cifrar en tu disco. Está excluido de Git y VACORE no lo muestra, pero cualquier persona o programa con acceso a tu carpeta puede leerlo. No lo compartas ni lo subas a ningún sitio; si se filtra, revoca la clave en el proveedor.
+6. **Planes gratis y datos.** Gemini y Mistral pueden usar lo que envías para mejorar sus productos en el plan gratis. VACORE lo avisa, pero no puede impedirlo: no uses esos proveedores con código privado.
+7. **Cuenta con facturación.** Que VACORE trate a Groq, Gemini o Mistral como «gratis con límites» no impide un cobro si la cuenta o el proyecto del proveedor tiene facturación activa. VACORE no puede verlo.
+8. **Base de datos sin cifrar.** `.vacore/state.sqlite3` contiene código y notas en texto plano. Está excluida de Git, pero cualquiera con acceso al disco la puede leer.
+9. **Sin registro de auditoría.** No hay registro persistente de quién aprobó qué. El historial de ejecuciones sí conserva eventos.
+10. **El código generado se ejecuta en tu navegador.** La vista previa aísla el iframe y le quita la red, pero el JavaScript generado consume CPU y puede abrir diálogos. Si una app se bloquea, recarga el estudio. El botón de abrir en ventana nueva muestra la app fuera del estudio con el mismo aislamiento y sin red.
+11. **Respaldo de Claude.** Con los modelos de respaldo activados, una petición rechazada puede completarse con otro modelo de Anthropic y facturarse a su precio. El modelo que respondió se muestra en el panel Tutor.
+12. **Sin ejecución aislada de procesos.** Cuando se añada ejecución de pruebas, debe hacerse en un sandbox (Docker o equivalente), no en el sistema anfitrión.
 
 ## Reglas para desarrollo futuro
 

@@ -9,7 +9,7 @@ Método: lectura del código, pruebas unitarias y un recorrido completo en naveg
 |---|---|
 | Backend | `vacore/core.py` (250 líneas), `vacore/engine.py` (295), `vacore/server.py` (136), `vacore/providers.py` (80), `vacore/router.py` (81) |
 | Frontend | `web/index.html` (167), `web/app.js` (525), `web/style.css` (173) |
-| Pruebas | `tests/test_core.py` (22) y `tests/test_routing.py` (24): 46 en total. `scripts/e2e/`: recorrido en navegador (opcional, requiere Node y Playwright) |
+| Pruebas | `tests/test_core.py` (22), `tests/test_routing.py` (24) y `tests/test_envfile.py` (8): 54 en total. `scripts/e2e/`: recorrido en navegador (opcional, requiere Node y Playwright) |
 | Dependencias de ejecución | Solo biblioteca estándar de Python. Opcional: SDK `anthropic` para usar Claude |
 | Almacenamiento | SQLite en `.vacore/state.sqlite3` (ignorado por Git). Proyectos nuevos en `~/VACORE-Proyectos` o `VACORE_PROJECTS_DIR` |
 
@@ -17,6 +17,7 @@ Método: lectura del código, pruebas unitarias y un recorrido completo en naveg
 
 - **Seis proveedores más** con una sola interfaz (chat completions compatible con OpenAI): Groq, Gemini, OpenRouter, Mistral, DeepSeek y Cerebras. Direcciones fijas en el código; modelos y claves por variables de entorno; bloqueados por defecto.
 - **Modo Automático** (proveedor por defecto): clasifica la tarea, elige entre Ollama y los proveedores que el usuario marcó para esa ejecución, y prueba el siguiente si uno falla. Sin proveedores marcados, solo usa Ollama. La interfaz muestra el nivel, los motivos y la cadena de intentos.
+- **Archivo `.env` opcional** (`.env.example` como plantilla): VACORE lo lee al arrancar, acepta solo nombres propios, no pisa lo definido en el entorno y nunca imprime valores.
 - Los errores de proveedor conservan el código HTTP (sin mostrar el cuerpo), lo que permite pausar un proveedor tras un 429.
 - El recorrido en navegador cubre el modo Automático, con un Groq simulado que devuelve 429 y el respaldo en Ollama.
 
@@ -65,7 +66,7 @@ Todas las rutas `/api/*` exigen `X-Vacore-Token`. Los POST exigen `Origin` local
 
 | Comprobación | Resultado | Entorno |
 |---|---|---|
-| `python -m unittest discover -s tests -v` | 46 pruebas, OK | Python 3.13, Linux |
+| `python -m unittest discover -s tests -v` | 54 pruebas, OK | Python 3.13, Linux |
 | `node --check web/app.js` | Sin errores | Node 22, Linux |
 | Recorrido en navegador (`scripts/e2e/`) | OK (ver detalle abajo) | Chromium, Linux, modelo simulado |
 | 0.2.0 en Windows con Ollama | Crear una calculadora de propinas con `qwen2.5-coder:3b` funcionó (capturas del usuario) | Windows; 0.3.0 no probada ahí |

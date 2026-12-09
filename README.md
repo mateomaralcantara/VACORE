@@ -48,6 +48,25 @@ ollama pull qwen2.5-coder:3b
 
 Mantén Ollama abierto y pulsa el botón ↻ junto a Modelo. Los modelos pequeños (de 1B a 3B) pueden producir apps incompletas o un JSON inválido. Si ocurre, reintenta o usa un modelo mayor, por ejemplo `qwen2.5-coder:7b` si tu equipo lo soporta. Si quieres que todo se quede en tu equipo, desactiva las funciones cloud de Ollama.
 
+## Configuración con `.env` (recomendado en Windows)
+
+En vez de escribir `$env:...` en cada sesión de PowerShell, puedes guardar tus claves y permisos en un archivo `.env`.
+
+```powershell
+copy .env.example .env
+notepad .env
+```
+
+Rellena solo lo que vayas a usar y guarda. Al arrancar, VACORE lo lee y escribe en la consola los **nombres** que cargó, nunca los valores.
+
+- El archivo debe llamarse exactamente `.env` y estar en la carpeta de VACORE, junto a `start.py`. Si Notepad lo guarda como `.env.txt`, renómbralo. En PowerShell: `ren .env.txt .env`.
+- Sin espacios alrededor del `=`. Un valor vacío se ignora.
+- Lo que ya esté definido en PowerShell tiene prioridad sobre el archivo.
+- Solo se aceptan nombres propios de VACORE: `VACORE_*` y las claves de los proveedores. Cualquier otro, como `PATH` o `PYTHONPATH`, se ignora.
+- `.env` está en `.gitignore`, así que no se sube a GitHub. **Es texto plano en tu disco**: no lo compartas, no lo pegues en un chat y no lo subas a ningún sitio. Si una clave se filtra, bórrala y crea otra en el panel del proveedor.
+- VACORE solo lee este archivo, nunca lo escribe. Tampoco lee los `.env` de tus proyectos: están bloqueados.
+- Cambia el archivo y reinicia VACORE para que lo vuelva a leer.
+
 ## Modo Automático y más modelos en la nube
 
 En **Proveedor → Automático**, VACORE elige el modelo para cada tarea y, si uno falla, prueba el siguiente.
@@ -68,7 +87,7 @@ Proveedores disponibles, todos bloqueados hasta que los configures:
 | DeepSeek | De pago | `DEEPSEEK_API_KEY` | `VACORE_DEEPSEEK_MODELS` |
 | Cerebras | Créditos de prueba, luego de pago | `CEREBRAS_API_KEY` | `VACORE_CEREBRAS_MODELS` |
 
-Ejemplo con Groq. Copia el id exacto del modelo desde la consola de Groq: VACORE no lo inventa, porque los ids cambian.
+Ejemplo con Groq. Copia el id exacto del modelo desde la consola de Groq: VACORE no lo inventa, porque los ids cambian. En `.env` son las mismas líneas sin `$env:` ni comillas; en PowerShell:
 
 ```powershell
 $env:VACORE_ALLOW_REMOTE = '1'
@@ -80,7 +99,7 @@ python start.py
 - Varios modelos van separados por comas. Para indicar su fuerza de 1 a 3, añade `@N`: `VACORE_GROQ_MODELS='modelo-grande@3,modelo-chico@1'`. Sin `@N`, VACORE supone un valor por proveedor (ver `docs/MODEL_ROUTING.md`).
 - Los de pago (DeepSeek, Cerebras y los modelos de OpenRouter sin `:free`) exigen además `$env:VACORE_ALLOW_PAID = '1'`.
 - **Privacidad:** en los planes gratis de Gemini y Mistral el proveedor puede usar tus datos. No los marques con código privado. Un plan «gratis» puede cobrar si tu cuenta tiene facturación activa.
-- Las direcciones de los proveedores están fijas en el código y las claves nunca se muestran ni se guardan.
+- Las direcciones de los proveedores están fijas en el código y las claves nunca se muestran. VACORE no las guarda en ningún sitio: las lee del entorno o de tu `.env`.
 - Nada de esto se ha probado con claves reales. Se probó con respuestas simuladas. La dirección de Gemini y los ids de modelos hay que verificarlos en tu primer uso.
 
 Claude Code y Codex todavía no están conectados: necesitan una copia aislada del proyecto (ver `docs/MODEL_ROUTING.md`).
@@ -101,7 +120,7 @@ python start.py
 
 Después elige el proveedor Claude, marca el consentimiento y confirma cada ejecución. Para usar otro modelo, define `$env:VACORE_ANTHROPIC_MODEL`.
 
-Los modelos de respaldo (*fallbacks*) están activados. Si Claude rechaza una petición por seguridad, la API puede repetirla con un modelo alternativo dentro de la misma llamada. El panel Tutor indica qué modelo respondió. VACORE nunca guarda tu clave.
+Los modelos de respaldo (*fallbacks*) están activados. Si Claude rechaza una petición por seguridad, la API puede repetirla con un modelo alternativo dentro de la misma llamada. El panel Tutor indica qué modelo respondió. VACORE no guarda tu clave: la toma del entorno, de tu `.env` o del inicio de sesión de `ant`.
 
 Si Claude Code te avisa de que tu sesión de `/login` está caducando, renuévala antes de seguir. Si no, Claude Code podría pasar a usar este inicio de sesión de la Console y facturar ahí.
 
