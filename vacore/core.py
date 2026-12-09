@@ -133,6 +133,7 @@ class Store:
             CREATE TABLE IF NOT EXISTS runs(id TEXT PRIMARY KEY,project_id TEXT NOT NULL REFERENCES projects(id),status TEXT NOT NULL,request TEXT NOT NULL,result TEXT,error TEXT,created TEXT NOT NULL,updated TEXT NOT NULL, cancel INTEGER NOT NULL DEFAULT 0);
             CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY AUTOINCREMENT,run_id TEXT NOT NULL REFERENCES runs(id),kind TEXT NOT NULL,message TEXT NOT NULL,created TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS changes(id TEXT PRIMARY KEY,run_id TEXT NOT NULL REFERENCES runs(id),path TEXT NOT NULL,before TEXT,before_hash TEXT,after TEXT NOT NULL,after_hash TEXT NOT NULL,state TEXT NOT NULL,UNIQUE(run_id,path));
+            CREATE TABLE IF NOT EXISTS pipelines(id TEXT PRIMARY KEY,project_id TEXT NOT NULL REFERENCES projects(id),status TEXT NOT NULL,data TEXT NOT NULL,created TEXT NOT NULL,updated TEXT NOT NULL,cancel INTEGER NOT NULL DEFAULT 0);
             CREATE TABLE IF NOT EXISTS memory(id TEXT PRIMARY KEY,project_id TEXT NOT NULL REFERENCES projects(id),note TEXT NOT NULL,source TEXT NOT NULL,created TEXT NOT NULL);
             ''')
             c.execute("UPDATE runs SET status='interrupted',updated=? WHERE status IN ('queued','running')",(now(),))
@@ -234,6 +235,19 @@ class Store:
             else: raise Conflict('El contenido actual no coincide con las versiones registradas; revisa manualmente.')
             with self.db() as c: c.execute('UPDATE changes SET state=? WHERE id=?',(state,id))
             return {'state':state}
+    # ---- pipelines (staged project process); the JSON document is owned by vacore.pipeline
+    def create_pipeline(self,pid,data):
+        self.project(pid); id=uid(); t=now(); data={**data,'id':id,'project_id':pid}
+        with self.db() as c: c.execute('INSERT INTO pipelines(id,project_id,status,data,created,updated) VALUES(?,?,?,?,?,?)',(id,pid,data['status'],js(data),t,t))
+        return id
+    def pipeline(self,id):
+        r=self.one('SELECT * FROM pipelines WHERE id=?',(id,)); d=json.loads(r['data']); d['created']=r['created']; d['updated']=r['updated']; return d
+    def save_pipeline(self,id,data):
+        with self.db() as c: c.execute('UPDATE pipelines SET status=?,data=?,updated=? WHERE id=?',(data['status'],js(data),now(),id))
+    def pipelines(self,pid): return self.rows('SELECT id,status,created,updated FROM pipelines WHERE project_id=? ORDER BY created DESC,rowid DESC LIMIT 30',(pid,))
+    def cancel_pipeline(self,id):
+        with self.db() as c: c.execute('UPDATE pipelines SET cancel=1,updated=? WHERE id=?',(now(),id))
+    def pipeline_cancelled(self,id): return bool(self.one('SELECT cancel FROM pipelines WHERE id=?',(id,))['cancel'])
     def memory(self,pid): return self.rows('SELECT * FROM memory WHERE project_id=? ORDER BY created DESC LIMIT 100',(pid,))
     def add_memory(self,pid,note,source='manual'):
         self.project(pid); note=str(note).strip()

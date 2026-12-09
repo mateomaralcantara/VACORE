@@ -6,6 +6,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit, parse_qs, unquote
 from .core import Store, Workspace, VacoreError, Conflict, MODES, SKILLS, validate, projects_dir
 from .engine import Engine, models
+from .pipeline import Pipeline
+from . import prompts
 from . import __version__, envfile
 ROOT=Path(__file__).resolve().parent.parent
 WEB=ROOT/'web'
@@ -63,7 +65,7 @@ class Handler(BaseHTTPRequestHandler):
     def dispatch(self,method):
         host=f'127.0.0.1:{self.server.server_port}'
         if self.headers.get('Host')!=host: return self.send(403,{'error':'Host no autorizado.'})
-        u=urlsplit(self.path); path=u.path; q=parse_qs(u.query); s=self.server.store; e=self.server.engine
+        u=urlsplit(self.path); path=u.path; q=parse_qs(u.query); s=self.server.store; e=self.server.engine; pl=self.server.pipeline
         if method=='GET' and path in ('/','/app.js','/style.css'):
             name={'/':'index.html','/app.js':'app.js','/style.css':'style.css'}[path]; data=(WEB/name).read_text(encoding='utf-8')
             if path=='/': data=data.replace('__VACORE_TOKEN__',self.server.token).replace('__VACORE_PREVIEW__',self.server.preview_key)
@@ -73,7 +75,7 @@ class Handler(BaseHTTPRequestHandler):
         if method=='POST' and self.headers.get('Origin')!=f'http://{host}': return self.send(403,{'error':'Origen no autorizado.'})
         b=self.body() if method=='POST' else {}; parts=path.strip('/').split('/')
         if path=='/api/health' and method=='GET': return self.send(200,{'ready':True,'version':__version__,'local_only':True,'projects_dir':str(projects_dir())})
-        if path=='/api/catalog' and method=='GET': return self.send(200,{'modes':MODES,'skills':SKILLS,'tools':['workspace.read','workspace.tree','stage.diff','stage.apply','stage.rollback','syntax.check','preview.sandbox'],'max_concurrent':1})
+        if path=='/api/catalog' and method=='GET': return self.send(200,{'modes':MODES,'skills':SKILLS,'agents':prompts.catalog(),'tools':['workspace.read','workspace.tree','stage.diff','stage.apply','stage.rollback','syntax.check','preview.sandbox'],'max_concurrent':1})
         if path=='/api/models' and method=='GET': return self.send(200,models())
         if path=='/api/projects/new' and method=='POST': return self.send(201,s.create_project(b.get('name','')))
         if path=='/api/projects':
@@ -86,17 +88,29 @@ class Handler(BaseHTTPRequestHandler):
             if action=='runs' and method=='GET': return self.send(200,s.rows('SELECT id,status,created,updated,request FROM runs WHERE project_id=? ORDER BY created DESC,rowid DESC LIMIT 100',(pid,)))
             if action=='runs' and method=='POST': return self.send(202,{'id':e.start(pid,b)})
             if action=='manual' and method=='POST': return self.send(201,{'id':e.manual(pid,b['path'],b['content'],b.get('hash'))})
+            if action=='pipelines' and method=='GET': return self.send(200,pl.list(pid))
+            if action=='pipelines' and method=='POST': return self.send(202,{'id':pl.start(pid,b)})
             if action=='memory' and method=='GET': return self.send(200,s.memory(pid))
             if action=='memory' and method=='POST': return self.send(201,{'id':s.add_memory(pid,b['note'])})
             if action=='check' and method=='POST':
                 f=w.read(b['path']); return self.send(200,validate(f['path'],f['content']))
+        if len(parts)>=3 and parts[:2]==['api','pipelines']:
+            xid=parts[2]
+            if len(parts)==3 and method=='GET': return self.send(200,pl.view(xid))
+            if len(parts)==4 and method=='POST':
+                act=parts[3]
+                if act=='approve': return self.send(200,pl.approve(xid,b))
+                if act=='revise': return self.send(200,pl.revise(xid,b))
+                if act=='verify': pl.report_verify(xid,b.get('errors'),b.get('results')); return self.send(200,{'ok':True})
+                if act=='resume': return self.send(200,pl.resume(xid,b))
+                if act=='cancel': return self.send(200,pl.cancel(xid))
         if len(parts)>=3 and parts[:2]==['api','runs']:
             rid=parts[2]; r=s.run(rid)
             if len(parts)==3 and method=='GET': return self.send(200,r)
             if len(parts)==4 and method=='POST':
                 if parts[3]=='cancel': s.cancel(rid); return self.send(200,{'requested':True})
                 if parts[3]=='retry':
-                    if r['status'] not in ('failed','interrupted','cancelled') or r['request']['mode']=='manual': raise VacoreError('Esta ejecución no admite reintento.')
+                    if r['status'] not in ('failed','interrupted','cancelled') or r['request']['mode']=='manual' or 'pipeline' in r['request']: raise VacoreError('Esta ejecución no admite reintento.')
                     req={**r['request'],'consent':b.get('consent') is True}; return self.send(202,{'id':e.start(r['project_id'],req)})
         if len(parts)>=3 and parts[:2]==['api','changes']:
             cid=parts[2]
@@ -125,7 +139,7 @@ class Server(ThreadingHTTPServer):
         if isinstance(sys.exc_info()[1],ConnectionError): return  # Client left; nothing to report.
         super().handle_error(request,client_address)
     def __init__(self,port,store):
-        super().__init__(('127.0.0.1',port),Handler); self.store=store; self.engine=Engine(store); self.token=secrets.token_hex(32); self.preview_key=secrets.token_hex(16)
+        super().__init__(('127.0.0.1',port),Handler); self.store=store; self.engine=Engine(store); self.pipeline=Pipeline(self.engine); self.pipeline.recover(); self.token=secrets.token_hex(32); self.preview_key=secrets.token_hex(16)
 
 def main():
     parser=argparse.ArgumentParser(description='VACORE OS local'); parser.add_argument('--port',type=int,default=3015); parser.add_argument('--no-browser',action='store_true'); parser.add_argument('--check',action='store_true',help='Diagnóstico de proveedores y salir'); parser.add_argument('--live',action='store_true',help='Con --check, probar las claves en la red (sin consumir tokens)'); parser.add_argument('--models',action='store_true',help='Como --check --live, y lista los IDs de modelo de cada proveedor'); parser.add_argument('--data',default=str(ROOT/'.vacore'/'state.sqlite3')); args=parser.parse_args()

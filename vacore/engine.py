@@ -2,6 +2,7 @@
 import os, json, threading, urllib.request, urllib.error, time
 from .core import Workspace, MODES, SKILLS, MAX_CONTEXT, VacoreError
 from . import providers as P, router
+from .prompts import REGLAS_WEB
 from .providers import ProviderError, COMPAT, REMOTE_IDS
 
 DEFAULT_CLAUDE_MODEL = 'claude-opus-5-5'
@@ -13,9 +14,7 @@ TUTOR_LEVELS = {
     'explicacion': 'Tutor en nivel Explicación: en lesson explica cada cambio relevante paso a paso, con el porqué y una analogía sencilla cuando ayude.',
     'guiado': 'Tutor en nivel Guiado: en lesson NO entregues la solución completa ni el código final; da pistas progresivas y una pregunta para que el estudiante piense el siguiente paso.',
 }
-WEB_RULES = ('Si el proyecto es web, index.html va en la raíz y enlaza style.css y app.js con rutas relativas. '
-             'No uses CDNs, fuentes ni recursos externos, ni fetch a otros sitios: la vista previa los bloquea. '
-             'No uses módulos ES (type="module"). JavaScript sin dependencias. La app debe funcionar solo con abrir index.html. ')
+WEB_RULES = REGLAS_WEB
 MAX_ERRORS = 20
 MAX_SELECTION = 8000
 
@@ -74,8 +73,8 @@ def models():
         'paid_locked': not (remote_enabled() or claude_enabled() or any(c['available'] for c in compat.values())),
     }
 
-def parse_contract(content):
-    """Accept plain JSON, or JSON wrapped in prose/fences, and check the contract shape."""
+def extract_json(content):
+    """Plain JSON, or JSON wrapped in prose/fences. Returns a dict, or None."""
     text=(content or '').strip(); obj=None
     try: obj=json.loads(text)
     except ValueError:
@@ -83,7 +82,12 @@ def parse_contract(content):
         if start!=-1 and end>start:
             try: obj=json.loads(text[start:end+1])
             except ValueError: obj=None
-    if not isinstance(obj,dict) or not isinstance(obj.get('answer'),str) or not isinstance(obj.get('plan',[]),list) or not isinstance(obj.get('changes',[]),list):
+    return obj if isinstance(obj,dict) else None
+
+def parse_contract(content):
+    """Accept plain JSON, or JSON wrapped in prose/fences, and check the contract shape."""
+    obj=extract_json(content)
+    if obj is None or not isinstance(obj.get('answer'),str) or not isinstance(obj.get('plan',[]),list) or not isinstance(obj.get('changes',[]),list):
         raise VacoreError('El modelo no devolvió el contrato JSON esperado. No se ha aplicado ningún cambio.')
     return obj
 
@@ -135,7 +139,8 @@ def _compat(pid,model,messages,consent):
     u=r.get('usage') or {}
     return content,{'input_tokens':u.get('prompt_tokens'),'output_tokens':u.get('completion_tokens'),'cost_usd':None,'served_by':r.get('model') or model}
 
-def generate(provider,model,messages,consent=False):
+def generate(provider,model,messages,consent=False,raw=False):
+    """raw=True returns any JSON object (pipeline stages have their own shapes); otherwise the edit contract is enforced."""
     if not model or len(model)>160: raise VacoreError('Selecciona un modelo.')
     if provider=='ollama':
         if model not in models()['ollama']['models']: raise VacoreError('Modelo local no detectado. Instálalo con Ollama y actualiza la lista.')
@@ -154,6 +159,10 @@ def generate(provider,model,messages,consent=False):
     elif provider in COMPAT:
         content,usage=_compat(provider,model,messages,consent)
     else: raise VacoreError('Proveedor no admitido.')
+    if raw:
+        obj=extract_json(content)
+        if obj is None: raise VacoreError('El modelo no devolvió JSON válido.')
+        return obj,usage
     return parse_contract(content),usage
 
 def _text(value,limit):
@@ -188,9 +197,9 @@ class Engine:
         self.store=store; self.provider=provider; self.slot=threading.Lock()
         self.models_fn=models_fn or (lambda: models())
         self.cooldown={}  # provider id -> time.monotonic() until which it is skipped
-    def start(self,pid,body):
-        mode=body.get('mode'); goal=str(body.get('objective','')).strip(); provider=body.get('provider','ollama'); model=str(body.get('model','')).strip(); files=body.get('files',[])
-        if mode not in MODES or not goal or len(goal)>6000 or not isinstance(files,list) or len(files)>8 or any(not isinstance(f,str) for f in files) or len(set(files))!=len(files): raise VacoreError('Modo, objetivo o selección de archivos inválidos (máximo 8).')
+    def provider_cfg(self,body):
+        """Validate provider, model, consent and automatic-mode options. Returns (provider, model, auto_providers, priority)."""
+        provider=body.get('provider','ollama'); model=str(body.get('model','')).strip()
         if provider not in PROVIDERS: raise VacoreError('Proveedor inválido.')
         if provider=='openai' and (not remote_enabled() or body.get('consent') is not True): raise VacoreError('API remota bloqueada o sin autorización.')
         if provider=='anthropic' and (not paid_unlocked() or body.get('consent') is not True): raise VacoreError('API de Claude bloqueada o sin autorización.')
@@ -201,6 +210,11 @@ class Engine:
             if not isinstance(auto,list) or any(x not in REMOTE_IDS for x in auto) or len(set(auto))!=len(auto): raise VacoreError('Lista de proveedores permitidos inválida.')
             if auto and body.get('consent') is not True: raise VacoreError('Para permitir proveedores en la nube marca la autorización.')
             if priority not in PRIORITIES: raise VacoreError('Prioridad inválida.')
+        return provider,model,auto,priority
+    def start(self,pid,body):
+        mode=body.get('mode'); goal=str(body.get('objective','')).strip(); provider=body.get('provider','ollama'); model=str(body.get('model','')).strip(); files=body.get('files',[])
+        if mode not in MODES or not goal or len(goal)>6000 or not isinstance(files,list) or len(files)>8 or any(not isinstance(f,str) for f in files) or len(set(files))!=len(files): raise VacoreError('Modo, objetivo o selección de archivos inválidos (máximo 8).')
+        provider,model,auto,priority=self.provider_cfg(body)
         errors=body.get('errors',[])
         if not isinstance(errors,list) or len(errors)>MAX_ERRORS or any(not isinstance(x,str) for x in errors): raise VacoreError('Lista de errores inválida (máximo 20).')
         errors=[x[:600] for x in errors]
@@ -256,11 +270,11 @@ class Engine:
         except Exception as e:
             s.state(id,'cancelled' if s.cancelled(id) else 'failed',error=str(e)[:700] if isinstance(e,VacoreError) else 'Error interno de ejecución. Revisa formatos y configuración.'); s.event(id,'error','Ejecución detenida sin aplicar cambios.')
         finally: self.slot.release()
-    def _auto(self,id,req,messages,ctx_bytes):
+    def _auto(self,id,req,messages,ctx_bytes,tier=None,avoid=(),raw=False):
         """Choose among the providers the user allowed, try them in order and fall back on failure."""
         s=self.store
         plan=router.plan(self.models_fn(),req['mode'],req['objective'],ctx_bytes,len(req.get('errors') or []),bool(req.get('selection')),
-                         req.get('auto_providers',[]),req['consent'],req.get('priority','ahorro'),self.cooldown,time.monotonic())
+                         req.get('auto_providers',[]),req['consent'],req.get('priority','ahorro'),self.cooldown,time.monotonic(),tier=tier,avoid=avoid)
         skipped='; '.join(f"{x['provider']}: {x['reason']}" for x in plan['excluded'])
         if not plan['chain']: raise VacoreError('No hay ningún modelo disponible para esta tarea.'+(' Descartados: '+skipped+'.' if skipped else ' Abre Ollama o permite un proveedor.'))
         order=' → '.join(f"{c['provider']}/{c['model']}" for c in plan['chain'])
@@ -271,7 +285,7 @@ class Engine:
             if s.cancelled(id): raise VacoreError('Ejecución cancelada.')
             s.event(id,'model',f"{cand['provider']} / {cand['model']} ({cand['why']})")
             try:
-                obj,usage=self.provider(cand['provider'],cand['model'],messages,req['consent'])
+                obj,usage=self.provider(cand['provider'],cand['model'],messages,req['consent'],**({'raw':True} if raw else {}))
             except Exception as e:
                 last=str(e)[:300] if isinstance(e,VacoreError) else 'respuesta inesperada del proveedor'
                 secs=router.cooldown_seconds(e) if isinstance(e,ProviderError) else 0

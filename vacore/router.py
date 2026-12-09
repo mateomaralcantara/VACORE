@@ -60,8 +60,12 @@ def _providers(models):
         yield pid, ([(name, extra['strength'], extra['cost'])] if s.get('available') and name else []), (None if s.get('available') else 'bloqueado o sin configurar')
 
 def plan(models, mode, objective, ctx_bytes, n_errors=0, has_selection=False, allow=(), consent=False,
-         priority='ahorro', cooldown=None, now=0.0):
-    cls = classify(mode, objective, ctx_bytes, n_errors, has_selection); tier = cls['tier']
+         priority='ahorro', cooldown=None, now=0.0, tier=None, avoid=()):
+    """`tier` forces the difficulty (the pipeline knows the role). `avoid` only moves those providers later: a reviewer
+    prefers a different provider than the builder, but still uses the same one if nothing else is allowed."""
+    cls = classify(mode, objective, ctx_bytes, n_errors, has_selection)
+    if tier: cls = {'tier': max(1, min(3, int(tier))), 'reasons': [f'el rol de esta etapa pide nivel {int(tier)}']}
+    tier = cls['tier']; avoid = set(avoid)
     cooldown = cooldown or {}; allow = set(allow); excluded = []; picks = []
     for order, (pid, items, unavailable) in enumerate(_providers(models)):
         remote = pid != 'ollama'
@@ -73,7 +77,8 @@ def plan(models, mode, objective, ctx_bytes, n_errors=0, has_selection=False, al
         model, strength, cost = enough[0] if enough else max(items, key=lambda i: (i[1], -i[2]))
         picks.append({'provider': pid, 'model': model, 'strength': strength, 'cost': cost, 'remote': remote, 'order': order})
     ok = [p for p in picks if p['strength'] >= tier]; rest = [p for p in picks if p['strength'] < tier]
-    ok.sort(key=(lambda p: (-p['strength'], p['cost'], p['order'])) if priority == 'calidad' else (lambda p: (p['cost'], p['strength'], p['order'])))
+    base = (lambda p: (-p['strength'], p['cost'], p['order'])) if priority == 'calidad' else (lambda p: (p['cost'], p['strength'], p['order']))
+    ok.sort(key=lambda p: (p['provider'] in avoid,) + base(p))
     rest.sort(key=lambda p: (-p['strength'], p['cost'], p['order']))
     chain = (ok + rest)[:MAX_ATTEMPTS]
     for p in chain: p['why'] = f"{COST_LABEL[p['cost']]}, nivel {p['strength']} (la tarea pide {tier})"
