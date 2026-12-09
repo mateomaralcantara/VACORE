@@ -54,7 +54,14 @@ def request_json(url, payload=None, headers=None, timeout=180):
     except urllib.error.HTTPError as e:
         # The body is never shown: some providers echo part of the key in their error text.
         hint={401:'credenciales rechazadas',403:'sin permiso para este modelo',404:'modelo o ruta no encontrados',429:'límite de uso alcanzado'}.get(e.code,'el proveedor falló' if e.code>=500 else 'petición rechazada')
-        raise ProviderError(f'Proveedor respondió HTTP {e.code} ({hint}).',e.code) from None
+        detail=''
+        if url.startswith(('http://127.0.0.1:11434/','http://localhost:11434/')):
+            # Local Ollama carries no key, so its reason is safe and far more useful than the status alone.
+            try:
+                msg=str(json.loads(e.read(4000)).get('error',''))[:240].replace('\n',' ')
+                if msg: detail=' Ollama dice: '+msg
+            except Exception: pass
+        raise ProviderError(f'Proveedor respondió HTTP {e.code} ({hint}).{detail}',e.code) from None
     except (OSError,ValueError) as e: raise ProviderError('No se pudo contactar al proveedor o interpretar su respuesta. Comprueba que está activo.',0) from None
 
 def models():

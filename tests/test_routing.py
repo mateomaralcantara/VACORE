@@ -98,6 +98,18 @@ class ProviderTests(Base):
             with self.assertRaises(ProviderError) as cm: engine.request_json('https://x', {})
         self.assertEqual(cm.exception.code, 401); self.assertNotIn(KEY, str(cm.exception))
 
+    def test_local_ollama_error_reason_is_shown_but_remote_never(self):
+        import io, urllib.error
+        def run(url):
+            err = urllib.error.HTTPError(url, 500, 'x', {}, io.BytesIO(b'{"error":"model requires more system memory"}'))
+            class Opener:
+                def open(self, *a, **k): raise err
+            with patch('urllib.request.build_opener', return_value=Opener()):
+                with self.assertRaises(ProviderError) as cm: engine.request_json(url, {})
+            return str(cm.exception)
+        self.assertIn('more system memory', run('http://127.0.0.1:11434/api/chat'))
+        self.assertNotIn('more system memory', run('https://api.groq.com/x'))
+
 class RouterTests(unittest.TestCase):
     def models(self, **extra):
         m = {'ollama': {'available': True, 'models': ['qwen2.5-coder:3b']},
