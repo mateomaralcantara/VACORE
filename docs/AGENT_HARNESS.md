@@ -79,4 +79,5 @@ Con el código ya visible, una ronda del Corrector reescribió `app.js` y cambi�
 Ahora:
 - **Reversión automática.** Si una ronda deja fallar un criterio que antes pasaba y el total de criterios fallidos no mejora, se revierten sus cambios, se conservan las mediciones anteriores y la siguiente ronda recibe «[REVERTIDA: … No repitas este enfoque]». Si mejora en neto pero rompe algo, se conserva y ese fallo llega marcado como `regresion`.
 - **Pruebas menos frágiles.** El Probador tiene un paso nuevo, `expect_nonempty` (el elemento muestra algo), y reglas explícitas: no fijar textos que el criterio no fija, no depender de datos de ejemplo precargados y crear sus propios datos por la interfaz.
+- **Botón «Regenerar las pruebas»** cuando el Corrector queda atascado: crea pruebas nuevas desde el código actual y da dos rondas más.
 - **El Corrector** tiene la instrucción de no cambiar textos, datos ni ids que funcionan solo porque una prueba espera otras palabras: eso es un error de la prueba.

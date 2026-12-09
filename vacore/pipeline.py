@@ -111,6 +111,10 @@ class Pipeline:
         if pl['status'] != 'waiting': raise VacoreError('El proceso no está en pausa.')
         if w == 'budget' and a == 'more_calls': pl['request']['max_calls'] = min(MAX_CALLS, pl['request']['max_calls'] + 10)
         elif w == 'stuck' and a == 'more_rounds': pl['request']['max_fix_rounds'] = min(MAX_ROUNDS, pl['request']['max_fix_rounds'] + 2)
+        elif w == 'stuck' and a == 'regen_tests':
+            # For when the measurements, not the app, are probably wrong: new tests from the current code, plus two more rounds.
+            pl['tests'] = None; pl['tests_regen'] += 1; pl['stuck'] = None; pl['fix_probe'] = None; pl['stage'] = 'verify'
+            pl['request']['max_fix_rounds'] = min(MAX_ROUNDS, pl['fix_round'] + 2); self._log(pl, 'Pediste regenerar las pruebas con el código actual.')
         elif w == 'stuck' and a == 'accept_as_is':
             pl['accepted_with_failures'] = True; pl['stage'] = 'docs'; pl['stuck'] = None; self._log(pl, 'Seguiste adelante con los fallos anotados.')
         elif w == 'resume' and a == 'continue': pass

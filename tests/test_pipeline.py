@@ -133,6 +133,12 @@ class PipelineTests(unittest.TestCase):
         self.pl.resume(self.id, {'action': 'accept_as_is'}); v = self.settle()
         self.assertEqual(v['waiting_for'], 'final_accept'); self.assertTrue(v['report']['accepted_with_failures']); self.assertEqual(v['report']['counts']['fail'], 1)
 
+    def test_stuck_can_regenerate_the_tests(self):
+        self.make(never_fix=True); self.start(autonomy='auto', max_fix_rounds=1); self.settle(); self.browse(); v = self.browse()
+        self.assertEqual(v['waiting_for'], 'stuck'); n = self.script.count('probador')
+        self.pl.resume(self.id, {'action': 'regen_tests'}); v = self.settle()
+        self.assertEqual(v['waiting_for'], 'browser_verify'); self.assertEqual(self.script.count('probador'), n + 1)
+
     def test_budget_stops_and_can_be_extended(self):
         self.make(); self.start(autonomy='auto', max_calls=6); v = self.settle()
         for _ in range(10):

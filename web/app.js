@@ -604,7 +604,7 @@ function pipeActions(p) {
   else if (w === 'approve_review') A('Continuar', () => pipeAct('approve', {confirm: true}), 'primary');
   else if (w === 'browser_verify') A('Verificar sin navegador', () => pipeAct('resume', {action: 'static_only'}));
   else if (w === 'budget') A('Darle 10 llamadas más', () => pipeAct('resume', {action: 'more_calls'}), 'primary');
-  else if (w === 'stuck') { A('2 rondas más del Corrector', () => pipeAct('resume', {action: 'more_rounds'}), 'primary'); A('Seguir con los fallos anotados', () => pipeAct('resume', {action: 'accept_as_is'})); }
+  else if (w === 'stuck') { A('2 rondas más del Corrector', () => pipeAct('resume', {action: 'more_rounds'}), 'primary'); A('Regenerar las pruebas', () => pipeAct('resume', {action: 'regen_tests'})); A('Seguir con los fallos anotados', () => pipeAct('resume', {action: 'accept_as_is'})); }
   else if (w === 'resume') A('Continuar', () => pipeAct('resume', {action: 'continue'}), 'primary');
   else if (w === 'final_accept') A('Aceptar proyecto', async () => { await pipeAct('approve', {confirm: true}); notice('Proyecto aceptado. Quedó una nota en la Memoria.'); }, 'primary');
   return [bar];
