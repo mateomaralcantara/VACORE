@@ -31,6 +31,9 @@ class Script:
         pad = '\n// ' + 'x' * 70_000 + '\n' if self.kw.get('big') else ''
         return {'answer': 'ok', 'plan': [], 'changes': [{'path': 'app.js', 'content': (APP_BUG if self.kw.get('bug', True) else APP_OK) + pad}]}
     def probador(self, d):
+        if self.kw.get('ghost'):
+            return {'tests': [{'criterion': 'C1', 'name': 'fantasma', 'steps': [{'do': 'click', 'sel': '#botonQueNoExiste'}, {'do': 'expect_exists', 'sel': '#res'}]},
+                              {'criterion': 'C1', 'name': 'real', 'steps': [{'do': 'click', 'sel': '#sumar'}, {'do': 'expect_exists', 'sel': '#res'}]}]}
         return {'tests': [{'criterion': 'C1', 'name': 'suma 2+3', 'steps': [{'do': 'type', 'sel': '#a', 'value': '2'}, {'do': 'type', 'sel': '#b', 'value': '3'}, {'do': 'click', 'sel': '#sumar'}, {'do': 'expect_text', 'sel': '#res', 'value': '5'}]},
                           {'criterion': 'C2', 'name': 'vacío', 'steps': [{'do': 'click', 'sel': '#sumar'}, {'do': 'expect_exists', 'sel': '#res'}]},
                           {'criterion': 'C1', 'name': 'selector peligroso', 'steps': [{'do': 'click', 'sel': 'a<b'}, {'do': 'expect_exists', 'sel': '#res'}]}]}
@@ -40,6 +43,7 @@ class Script:
     def corrector(self, d):
         if self.kw.get('never_fix'): return {'answer': 'no sé', 'plan': [], 'changes': []}
         if self.kw.get('break_first') and self.count('corrector') == 1: return {'answer': 'cambio arriesgado', 'plan': [], 'changes': [{'path': 'app.js', 'content': APP_BUG + '// BREAK\n'}]}
+        if self.kw.get('cosmetic_fix'): return {'answer': 'retoque', 'plan': [], 'changes': [{'path': 'app.js', 'content': APP_BUG + '// v%d\n' % self.count('corrector')}]}
         return {'answer': 'Corregí la operación: era resta.', 'plan': [], 'changes': [{'path': 'app.js', 'content': APP_OK + '// corregido\n'}]}
     def pulido(self, d):
         if self.kw.get('polish_breaks'): return {'answer': 'x', 'plan': [], 'changes': [{'path': 'app.js', 'content': APP_OK + 'function roto( {\n'}]}
@@ -138,6 +142,20 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(v['waiting_for'], 'stuck'); n = self.script.count('probador')
         self.pl.resume(self.id, {'action': 'regen_tests'}); v = self.settle()
         self.assertEqual(v['waiting_for'], 'browser_verify'); self.assertEqual(self.script.count('probador'), n + 1)
+
+    def test_tests_with_selectors_missing_from_the_code_are_dropped(self):
+        self.make(ghost=True); v = self.start(autonomy='puntos'); v = self.approve(); v = self.approve()
+        self.assertEqual([t['name'] for t in v['tests']], ['real'])
+        self.assertTrue(any('descartada' in e['msg'] for e in v['log']), v['log'])
+
+    def test_same_failures_after_a_fix_make_VACORE_suspect_the_tests(self):
+        self.make(cosmetic_fix=True); self.start(autonomy='auto'); v = self.settle()
+        v = self.browse(); v = self.browse()           # round 1 only touched a comment: identical failure comes back
+        self.assertEqual(self.script.count('corrector'), 1)           # no second Corrector call was spent
+        self.assertEqual(v['waiting_for'], 'browser_verify'); self.assertEqual(self.script.count('probador'), 2)
+        self.assertTrue(any('sospecho de las pruebas' in e['msg'] for e in v['log']), v['log'])
+        sent = [d for r, d in self.script.calls if r == 'probador'][1]
+        self.assertTrue(sent['pruebas_sospechosas'])
 
     def test_budget_stops_and_can_be_extended(self):
         self.make(); self.start(autonomy='auto', max_calls=6); v = self.settle()

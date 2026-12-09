@@ -81,3 +81,9 @@ Ahora:
 - **Pruebas menos frágiles.** El Probador tiene un paso nuevo, `expect_nonempty` (el elemento muestra algo), y reglas explícitas: no fijar textos que el criterio no fija, no depender de datos de ejemplo precargados y crear sus propios datos por la interfaz.
 - **Botón «Regenerar las pruebas»** cuando el Corrector queda atascado: crea pruebas nuevas desde el código actual y da dos rondas más.
 - **El Corrector** tiene la instrucción de no cambiar textos, datos ni ids que funcionan solo porque una prueba espera otras palabras: eso es un error de la prueba.
+
+## Calidad de las pruebas (tercera ronda de mejoras)
+
+La mayoría de los fallos vistos con un modelo real eran de las **pruebas**, no de la app. Dos defensas deterministas:
+- **Selectores inexistentes.** Una prueba que usa un `#id` o `.clase` que no aparece en ningún archivo del proyecto se descarta antes de ejecutarla (el registro lo anota). Solo puede fallar por una razón equivocada.
+- **Mismas pruebas, mismo fallo.** Si tras una ronda del Corrector que sí cambió código vuelven exactamente los mismos fallos, VACORE sospecha de las pruebas: las regenera (máximo 2 veces) pasando al Probador `pruebas_sospechosas`, sin gastar otra llamada del Corrector.

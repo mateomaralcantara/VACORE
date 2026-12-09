@@ -18,5 +18,6 @@ Reglas:
 - Cada prueba debe terminar en al menos un expect_*. Máximo 12 pasos por prueba y 20 pruebas.
 - Solo criterios con check="auto". Un criterio puede tener varias pruebas (caso normal y caso borde).
 - Calcula tú mismo los valores esperados con cuidado; si dudas del formato (decimales, símbolos), comprueba solo la parte segura.
+- Si recibes `pruebas_sospechosas`, esas pruebas fallaron igual tras varios arreglos del código: probablemente están mal. Reescríbelas sin textos exactos ni datos supuestos y comprueba con el código que sus pasos son posibles (selectores reales, valores válidos para los campos).
 Responde SOLO con un objeto JSON con esta forma:
 {"tests":[{"criterion":"C1","name":"…","steps":[{"do":"type","sel":"#total","value":"50"},{"do":"click","sel":"#calcular"},{"do":"expect_text","sel":"#resultado","value":"55"}]}]}

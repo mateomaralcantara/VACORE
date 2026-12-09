@@ -64,7 +64,7 @@ class Pipeline:
         pl = {'status': 'running', 'stage': 'brief', 'waiting_for': None, 'wait_msg': '',
               'request': {'objective': goal, 'autonomy': autonomy, 'verify': verify, 'provider': provider, 'model': model, 'consent': body.get('consent') is True,
                           'auto_providers': auto, 'priority': priority, 'tutor_level': level, 'max_calls': calls, 'max_fix_rounds': rounds, 'polish': body.get('polish', True) is not False},
-              'spec': None, 'plan': None, 'criteria': [], 'step_index': 0, 'tests': None, 'tests_regen': 0, 'verify': None, 'static': [], 'apply_failures': [], 'fix_probe': None,
+              'spec': None, 'plan': None, 'criteria': [], 'step_index': 0, 'tests': None, 'tests_regen': 0, 'verify': None, 'static': [], 'apply_failures': [], 'fix_probe': None, 'last_fix_sig': None, 'suspect_tests': None,
               'findings': [], 'fix_round': 0, 'fix_source': None, 'review_round': 0, 'reviewed_hash': None, 'code_hash': None, 'history': [],
               'polish': {'done': False, 'pending': False, 'run': None, 'reverted': False}, 'pending_run': None, 'built_by': [], 'models': [], 'skills': [],
               'usage': {'calls': 0, 'input_tokens': 0, 'output_tokens': 0}, 'runs': [], 'log': [], 'lesson': None, 'lesson_run': None, 'report': None, 'error': None,
@@ -367,8 +367,8 @@ class Pipeline:
         self._deliver(pl, run, 'step', f"Revisa los cambios del paso {i + 1} (panel Código) y aprueba para aplicarlos.")
 
     # ------------------------------------------------------------------ stage 3: verify
-    def _v_tests(self, obj, run_id, auto_ids):
-        tests = []
+    def _v_tests(self, obj, run_id, auto_ids, code=None):
+        tests = []; dropped = 0
         for t in (obj.get('tests') if isinstance(obj.get('tests'), list) else [])[:20]:
             if not isinstance(t, dict) or t.get('criterion') not in auto_ids: continue
             steps = []; valid = True
@@ -377,9 +377,13 @@ class Pipeline:
                 if not isinstance(s, dict) or s.get('do') not in TEST_OPS or (s['do'] != 'wait' and not SELECTOR.match(sel)): valid = False; break   # a changed test could pass for the wrong reason: drop it whole
                 v = s.get('value'); v = '' if v is None else str(v)[:200]
                 steps.append({'do': s['do'], **({'sel': sel} if s['do'] != 'wait' else {}), **({'value': v} if s['do'] in ('type', 'expect_text', 'expect_value', 'expect_count', 'wait') else {})})
+            if valid and code is not None:
+                # An id or class that appears nowhere in the code can only fail for the wrong reason: that is a bad test, not a bad app.
+                tokens = {m for st in steps if st.get('sel') for m in re.findall(r'[#.]([A-Za-z_][\w-]*)', st['sel'])}
+                if any(tok.lower() not in code for tok in tokens): dropped += 1; continue
             if valid and steps and any(x['do'].startswith('expect') for x in steps): tests.append({'criterion': t['criterion'], 'name': _txt(t.get('name'), 120) or t['criterion'], 'steps': steps})
         if not tests: raise VacoreError('No devolviste ninguna prueba válida: usa solo los pasos permitidos, selectores que existan y al menos un expect_*.')
-        return {'tests': tests, 'summary': f'{len(tests)} prueba(s)'}
+        return {'tests': tests, 'dropped': dropped, 'summary': f'{len(tests)} prueba(s)' + (f' ({dropped} descartada(s) por usar selectores que no existen en el código)' if dropped else '')}
 
     def _st_verify(self, pl):
         files = self._read_all(pl, STATIC_BYTES); pl['code_hash'] = _digest(files)
@@ -389,9 +393,9 @@ class Pipeline:
             pl['tests'] = []
             if auto and 'index.html' in files:
                 try:
-                    res, run = self._call(pl, 'probador', {'criterios': auto, 'files': [{'path': p, 'content': t} for p, t in _fit({p: t for p, t in files.items() if p.endswith(('.html', '.js'))}, CONTEXT_BYTES)[0].items()]},
-                                          lambda o, r: self._v_tests(o, r, {c['id'] for c in auto}), 'review', text=pl['spec']['summary'] + ' ' + ' '.join(c['text'] for c in auto))
-                    pl['tests'] = res['tests']; self._log(pl, f"{len(pl['tests'])} prueba(s) automáticas preparadas.")
+                    res, run = self._call(pl, 'probador', {'criterios': auto, **({'pruebas_sospechosas': pl['suspect_tests']} if pl.get('suspect_tests') else {}), 'files': [{'path': p, 'content': t} for p, t in _fit({p: t for p, t in files.items() if p.endswith(('.html', '.js'))}, CONTEXT_BYTES)[0].items()]},
+                                          lambda o, r: self._v_tests(o, r, {c['id'] for c in auto}, '\n'.join(files.values()).lower()), 'review', text=pl['spec']['summary'] + ' ' + ' '.join(c['text'] for c in auto))
+                    pl['tests'] = res['tests']; pl['suspect_tests'] = None; self._log(pl, f"{res['summary']} automáticas preparadas.")
                 except VacoreError as e: self._log(pl, 'No se pudieron generar pruebas automáticas: ' + str(e)[:200])
         if pl['request']['verify'] == 'static' or 'index.html' not in files: self._finish_verify(pl, [], None, False); return
         raise Stop('browser_verify', 'Verificando en el navegador: se abre la vista previa y se ejecutan las pruebas. Mantén abierta la pestaña de VACORE.')
@@ -483,6 +487,13 @@ class Pipeline:
             raise Stop('stuck', f"El Corrector lleva {pl['fix_round']} ronda(s) sin dejar el proyecto limpio. Puedes darle 2 rondas más o seguir adelante con los fallos anotados.")
         fails = self._failures_for_fix(pl)
         if not fails: pl['stage'] = 'verify'; return
+        sig = sorted([f.get('criterion', ''), f.get('test', ''), f.get('detail', '')] for f in fails if f['kind'] == 'prueba')   # lists: the state is stored as JSON
+        if sig and sig == pl.get('last_fix_sig') and pl['tests_regen'] < 2 and pl['fix_source'] == 'verify' and len(sig) == len(fails):
+            # A whole round changed the code and the very same measurements came back: suspect the tests before spending another Corrector call.
+            pl['suspect_tests'] = [{'criterion': c, 'name': n, 'detail': d[:200]} for c, n, d in sig][:8]
+            pl['tests'] = None; pl['tests_regen'] += 1; pl['last_fix_sig'] = None; pl['stage'] = 'verify'
+            self._log(pl, 'Las mismas pruebas fallan igual tras una corrección: sospecho de las pruebas y las regenero antes de otra ronda.'); return
+        pl['last_fix_sig'] = sig
         first = [f.get('file') for f in fails if f.get('file')]; files = self._read_all(pl, CONTEXT_BYTES, first)
         ctx = [{'path': p, 'content': t} for p, t in files.items()]; w = self._ws(pl); cx = [w.read(p) for p in files]
         left = [f['path'] for f in w.tree()['files'] if f['path'] not in files]
