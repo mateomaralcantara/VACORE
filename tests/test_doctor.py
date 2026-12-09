@@ -29,13 +29,20 @@ class DoctorTests(unittest.TestCase):
             self.assertIsNone(self.row('groq', live=True)['live'])
         os.environ['VACORE_ALLOW_REMOTE'] = '1'
         with patch.object(doctor, 'request_json', return_value={'data': [{'id': 'a'}, {'id': 'z'}]}) as rj:
-            ok, text = self.row('groq', live=True)['live']
-        self.assertFalse(ok); self.assertIn('confirmados: a', text); self.assertIn('NO aparecen', text); self.assertTrue(rj.call_args[0][0].endswith('/models'))
+            ok, text, ids = self.row('groq', live=True)['live']
+        self.assertFalse(ok); self.assertIn('confirmados: a', text); self.assertIn('NO aparecen', text); self.assertTrue(rj.call_args[0][0].endswith('/models')); self.assertEqual(ids, ['a', 'z'])
 
     def test_live_error_hint_and_gemini_prefix(self):
         os.environ.update({'VACORE_ALLOW_REMOTE': '1', 'GROQ_API_KEY': 'k', 'VACORE_GROQ_MODELS': 'a'})
         with patch.object(doctor, 'request_json', side_effect=ProviderError('Proveedor respondió HTTP 401.', 401)):
             self.assertIn('inválida', self.row('groq', live=True)['live'][1])
         self.assertEqual(doctor._ids({'data': [{'id': 'models/gemini-x'}]}), {'gemini-x'})
+
+    def test_listing_filters_non_chat_and_openrouter_free(self):
+        os.environ.update({'VACORE_ALLOW_REMOTE': '1', 'GROQ_API_KEY': 'k', 'VACORE_GROQ_MODELS': 'a'})
+        with patch.object(doctor, 'request_json', return_value={'data': [{'id': 'a'}, {'id': 'whisper-large'}, {'id': 'text-embedding-x'}]}):
+            text = doctor.report(live=True, listing=True)
+        self.assertIn('IDs disponibles (1', text); self.assertNotIn('whisper', text)
+        self.assertEqual(doctor._chat_ids('openrouter', ['x/y', 'x/z:free']), ['x/z:free'])
 
 if __name__ == '__main__': unittest.main()

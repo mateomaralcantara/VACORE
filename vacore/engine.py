@@ -42,7 +42,7 @@ def claude_enabled():
     return paid_unlocked() and anthropic_sdk() is not None
 
 def request_json(url, payload=None, headers=None, timeout=180):
-    req=urllib.request.Request(url,data=json.dumps(payload).encode() if payload is not None else None,headers={'Content-Type':'application/json',**(headers or {})})
+    req=urllib.request.Request(url,data=json.dumps(payload).encode() if payload is not None else None,headers={'Content-Type':'application/json','User-Agent':'VACORE-local/0.3',**(headers or {})})
     # Do not use system proxy or redirects for local requests or keys.
     class NoRedirect(urllib.request.HTTPRedirectHandler):
         def redirect_request(self,*args,**kwargs): return None

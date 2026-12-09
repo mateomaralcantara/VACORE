@@ -18,17 +18,17 @@ def _ids(data):
     return out
 
 def _live(url, headers, wanted):
-    """Return (ok, text). `wanted` are the configured model ids to look for in the provider list."""
+    """Return (ok, text, ids). `wanted` are the configured model ids to look for in the provider list."""
     try: ids = _ids(request_json(url, headers=headers, timeout=15))
     except P.ProviderError as e:
         extra = ' La clave parece inválida o sin permiso.' if e.code in (400, 401, 403) else ''
-        return False, str(e) + extra
-    if not ids: return True, 'clave aceptada, pero la lista de modelos vino vacía o en otro formato'
+        return False, str(e) + extra, []
+    if not ids: return True, 'clave aceptada, pero la lista de modelos vino vacía o en otro formato', []
     found = [m for m in wanted if m in ids]; lost = [m for m in wanted if m not in ids]
     text = 'clave aceptada'
     if found: text += '; modelos confirmados: ' + ', '.join(found)
     if lost: text += '; NO aparecen en su lista (revisa el ID exacto): ' + ', '.join(lost)
-    return not lost, text
+    return not lost, text, sorted(ids)
 
 def rows(live=False):
     out = []
@@ -59,7 +59,13 @@ def rows(live=False):
     out.append(row)
     return out
 
-def report(live=False):
+SKIP = ('embed', 'whisper', 'tts', 'guard', 'imagen', 'veo', 'audio', 'transcribe', 'moderation', 'ocr', 'rerank', 'image', 'dall-e', 'sora', 'realtime')
+
+def _chat_ids(pid, ids):
+    out = [i for i in ids if not any(w in i.lower() for w in SKIP)]
+    return [i for i in out if i.endswith(':free')] if pid == 'openrouter' else out
+
+def report(live=False, listing=False):
     lines = ['Diagnóstico de proveedores' + (' (con red)' if live else ' (sin red; añade --live para probar las claves)'), '']
     local = local_models()['ollama']
     if local['available']: lines.append('[OK]    Ollama (local): ' + (', '.join(local['models']) or 'activo, sin modelos descargados'))
@@ -71,6 +77,9 @@ def report(live=False):
         elif r['live'] is None: ready += 1; lines.append(f"[OK]    {label} configurado. Modelos: {models}")
         elif r['live'][0]: ready += 1; lines.append(f"[OK]    {label} {r['live'][1]}")
         else: lines.append(f"[AVISO] {label} {r['live'][1]}")
+        if listing and r['live'] and r['live'][2]:
+            ids = _chat_ids(r['id'], r['live'][2]); shown = ids[:60]
+            lines.append(f"        IDs disponibles ({len(ids)}" + (', solo los :free' if r['id'] == 'openrouter' else ', sin embeddings, audio ni imágenes') + '): ' + ', '.join(shown) + (' ...' if len(ids) > 60 else ''))
     lines += ['', f'{ready} de {len(data)} proveedores en la nube listos' + ('.' if live else ' (según el .env; sin probar las claves).')]
     if live and not P.allow_remote(): lines.append('Con VACORE_ALLOW_REMOTE sin activar no se prueba ninguna clave en la red.')
     return '\n'.join(lines)
