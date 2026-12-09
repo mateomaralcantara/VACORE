@@ -45,7 +45,7 @@ Fecha: 2026-12-08. Entorno: contenedor Linux, Python 3.13, Node 22, Chromium con
 
 | # | Comprobación | Resultado |
 |---|---|---|
-| 1 | `python3 -m unittest discover -s tests -v` | **54 pruebas, OK** (22 de 0.2.0; en 0.3.0, 24 de proveedores, enrutador y respaldo, y 8 del `.env`) |
+| 1 | `python3 -m unittest discover -s tests -v` | **55 pruebas, OK** (23 de 0.2.0; en 0.3.0, 24 de proveedores, enrutador y respaldo, y 8 del `.env`) |
 | 2 | `node --check web/app.js` | Sin errores |
 | 3 | Recorrido en navegador `scripts/e2e/` con modelo simulado | **OK**: crear, construir, aplicar, error visible con mensaje real, `fetch` externo bloqueado, reparar, resultado correcto (12.00 y 92.00), iframe aislado, explicar selección, sin errores en el estudio |
 | 4 | Vista previa abierta como página principal | Origen `null`; `fetch('/api/projects')` bloqueado |
