@@ -128,8 +128,11 @@ class Server(ThreadingHTTPServer):
         super().__init__(('127.0.0.1',port),Handler); self.store=store; self.engine=Engine(store); self.token=secrets.token_hex(32); self.preview_key=secrets.token_hex(16)
 
 def main():
-    parser=argparse.ArgumentParser(description='VACORE OS local'); parser.add_argument('--port',type=int,default=3015); parser.add_argument('--no-browser',action='store_true'); parser.add_argument('--data',default=str(ROOT/'.vacore'/'state.sqlite3')); args=parser.parse_args()
+    parser=argparse.ArgumentParser(description='VACORE OS local'); parser.add_argument('--port',type=int,default=3015); parser.add_argument('--no-browser',action='store_true'); parser.add_argument('--check',action='store_true',help='Diagnóstico de proveedores y salir'); parser.add_argument('--live',action='store_true',help='Con --check, probar las claves en la red (sin consumir tokens)'); parser.add_argument('--data',default=str(ROOT/'.vacore'/'state.sqlite3')); args=parser.parse_args()
     for line in envfile.describe(envfile.load(ROOT/'.env')): print(line,flush=True)
+    if args.check:
+        from . import doctor
+        print(doctor.report(live=args.live),flush=True); return 0
     try: server=Server(args.port,Store(args.data))
     except OSError as e: print('No se pudo iniciar:',e,file=sys.stderr); return 1
     url=f'http://127.0.0.1:{server.server_port}'
