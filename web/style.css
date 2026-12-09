@@ -171,3 +171,28 @@ dialog .toolbar { padding: 14px 0 0; }
 .route { margin: 0 12px 8px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; font-size: 12px; color: #b9c8d8; line-height: 1.5; }
 .route[hidden] { display: none; }
 .route .ok { color: #94e6d5; } .route .bad { color: var(--bad); } .route .warn { color: var(--warn); }
+
+/* Complete process (pipeline) */
+.pipe { margin: 0 0 12px; padding: 12px 14px; }
+.pipe[hidden] { display: none; }
+.pipe-head { display: flex; align-items: center; gap: 12px; }
+.pipe-head h2 { margin: 0; font-size: 15px; flex: 1; }
+.stepper { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; padding: 0; margin: 10px 0; }
+.chip { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+.chip.done { color: var(--ok); border-color: #2f6b52; }
+.chip.current { color: #0c111b; background: var(--accent); border-color: var(--accent); font-weight: 700; }
+.chip.skipped { text-decoration: line-through; opacity: .5; }
+.pipe-msg { margin: 6px 0; font-size: 13px; color: #cfe0f3; }
+.pipe-block { margin: 8px 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 13px; }
+.pipe-block h4 { margin: 4px 0; font-size: 13px; }
+.pipe-block ul { margin: 4px 0 4px 18px; padding: 0; }
+.warn-text { color: var(--warn); }
+.crit { width: 100%; border-collapse: collapse; font-size: 12px; margin: 8px 0; }
+.crit th, .crit td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.crit th { color: var(--muted); font-weight: 600; }
+.badge { font-weight: 700; white-space: nowrap; }
+.badge.ok { color: var(--ok); } .badge.bad { color: var(--bad); } .badge.warn { color: var(--warn); } .badge.muted { color: var(--muted); }
+.finding { padding: 3px 0; font-size: 12px; }
+.pipe textarea { margin: 6px 0; }
+.pipe details { margin-top: 6px; }
+.pipe pre { max-height: 180px; overflow: auto; font-size: 11px; white-space: pre-wrap; }

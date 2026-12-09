@@ -214,6 +214,16 @@ class HelpersTests(unittest.TestCase):
         text = json.dumps(found, ensure_ascii=False); self.assertIn('style.css', text); self.assertIn('«x»', text); self.assertIn('sin cerrar', text)
         self.assertEqual(staticcheck.balance("var r=/[(]/g; var s='}'; /* } */ // {\nif(a){b()}"), None)
 
+class BenchTests(unittest.TestCase):
+    def test_bench_runs_cases_and_reports(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('bench', Path(__file__).resolve().parent.parent / 'scripts' / 'bench.py'); bench = importlib.util.module_from_spec(spec); spec.loader.exec_module(bench)
+        with tempfile.TemporaryDirectory() as tmp:
+            store = Store(Path(tmp) / 'db.sqlite'); engine = Engine(store, provider=Script(bug=False))
+            rows = bench.run(engine, {'uno': 'Una sumadora', 'dos': 'Otra sumadora'}, provider='ollama', model='m', dir=tmp)
+            self.assertEqual([r['estado'] for r in rows], ['llegó a aceptación'] * 2); self.assertTrue(all(r['llamadas'] >= 6 for r in rows))
+            self.assertIn('2 de 2 casos', bench.table(rows)); self.assertEqual(rows[0]['fallos_estaticos_finales'], 0)
+
 class ApiTests(unittest.TestCase):
     def test_http_flow_with_scripted_model(self):
         from vacore.server import Server

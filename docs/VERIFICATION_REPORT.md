@@ -62,3 +62,10 @@ Fecha: 2026-12-08. Entorno: contenedor Linux, Python 3.13, Node 22, Chromium con
 - La calidad de las decisiones del enrutador: no hay banco de pruebas.
 - Ejecuciones con modelos reales (Ollama, Claude, OpenAI) y la calidad de las apps y lecciones que producen.
 - Navegadores distintos de Chromium.
+
+
+# Verificación de VACORE Studio 0.4.0
+
+- 81 pruebas unitarias y de integración pasan (`python3 -m unittest discover -s tests`).
+- Recorrido completo en Chromium real con un modelo simulado: las pruebas de navegador detectaron un fallo lógico real, el Corrector lo arregló y volvieron a pasar. Ese recorrido también reveló un error del propio estudio (el aviso de carga de la vista previa), ya corregido.
+- No verificado: ninguna ejecución con un modelo real; prompts, niveles por rol y límites son suposiciones sin ajustar. Solo apps web; fase E (backend/Python, adaptadores Claude Code/Codex) no implementada.

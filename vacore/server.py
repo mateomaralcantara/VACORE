@@ -20,7 +20,20 @@ window.addEventListener('error',function(e){var t=e.target;if(t&&t!==window&&(t.
 window.addEventListener('unhandledrejection',function(e){var r=e.reason;send('error','Promesa rechazada: '+(r&&r.message?r.message:r));});
 document.addEventListener('securitypolicyviolation',function(e){send('error','Bloqueado por la vista previa (recurso externo o no permitido): '+e.blockedURI);});
 ['log','info','warn','error'].forEach(function(k){var o=console[k];console[k]=function(){send(k,Array.prototype.map.call(arguments,function(a){try{return typeof a==='string'?a:JSON.stringify(a);}catch(_){return String(a);}}).join(' '));return o.apply(console,arguments);};});
-window.addEventListener('load',function(){send('ready','Página cargada');});})();</script>'''
+window.addEventListener('load',function(){send('ready','Página cargada');});
+function wait(ms){return new Promise(function(r){setTimeout(r,ms);});}
+function txt(el){var v=(el.value!==undefined&&el.value!==null&&el.tagName!=='BUTTON'&&el.tagName!=='LI')?String(el.value):'';return v+' '+(el.textContent||'');}
+async function runTest(t){for(var i=0;i<t.steps.length;i++){var s=t.steps[i];try{
+if(s.do==='wait'){await wait(Math.min(Math.max(+s.value||100,0),2000));continue;}
+if(s.do==='expect_count'){var n=document.querySelectorAll(s.sel).length;if(n!==+s.value)throw Error('hay '+n+' elemento(s) '+s.sel+' y se esperaban '+s.value);}
+else{var el=document.querySelector(s.sel);if(!el)throw Error('no existe '+s.sel);
+if(s.do==='click')el.click();
+else if(s.do==='type'){el.focus();el.value=String(s.value);el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));}
+else if(s.do==='expect_text'){if(txt(el).indexOf(String(s.value))<0)throw Error(s.sel+' contiene «'+txt(el).trim().slice(0,60)+'» y se esperaba «'+s.value+'»');}
+else if(s.do==='expect_value'){if(String(el.value)!==String(s.value))throw Error(s.sel+' vale «'+el.value+'» y se esperaba «'+s.value+'»');}}
+}catch(err){return {ok:false,detail:'Paso '+(i+1)+' ('+s.do+'): '+err.message};}await wait(40);}return {ok:true,detail:''};}
+window.addEventListener('message',function(e){var d=e.data;if(e.source!==parent||!d||d.vacoreTest!==true||!d.test)return;
+runTest(d.test).then(function(r){try{parent.postMessage({vacorePreview:true,kind:'test',result:r},'*');}catch(_){}});});})();</script>'''
 EMPTY_PREVIEW='<!doctype html><meta charset="utf-8"><body style="font:15px system-ui;color:#555;padding:24px">{}</body>'
 
 class Handler(BaseHTTPRequestHandler):

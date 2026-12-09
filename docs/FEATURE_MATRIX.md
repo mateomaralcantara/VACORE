@@ -71,7 +71,7 @@ Ninguna fila está marcada como implementada sin evidencia. La columna "Evidenci
 |---|---|
 | 30 agentes especializados | No implementado: hay 6 perfiles (`builder`, `coder`, `tutor`, `architect`, `review`, `debug`) |
 | Identidad, permisos, presupuesto y memoria por agente | No implementado |
-| Contratos estructurados entre agentes | No implementado |
+| Contratos estructurados entre agentes | Parcial: el proceso completo usa 8 roles (Producto, Arquitecto, Constructor, Probador, Revisor, Corrector, Pulido, Docs) con JSON validado por código y puertas por etapa (`docs/AGENT_HARNESS.md`). Secuencial, sin paralelismo; probado con modelo simulado |
 | Control de concurrencia entre agentes | No aplica: un solo agente a la vez |
 
 ## 5. Motor multimodelo y router (secciones 6 y 7)
@@ -131,21 +131,21 @@ Ninguna fila está marcada como implementada sin evidencia. La columna "Evidenci
 
 ## 9. Puntuación según la sección 26
 
-Puntuación de **0 a 100**, asignada solo a lo verificado. En 0.1.0 era 16; en 0.2.0, 23.
+Puntuación de **0 a 100**, asignada solo a lo verificado. En 0.1.0 era 16; en 0.2.0, 23; en 0.3.0, 26; en 0.4.0, 33.
 
 | Área | Máximo | Asignado | Motivo |
 |---|---|---|---|
 | IDE y experiencia de desarrollo | 10 | 4 | Tres paneles, proyecto nuevo, vista previa con consola, diff; sigue sin Monaco ni terminal (antes 2) |
 | Inteligencia artificial multimodelo | 10 | 5 | Ollama, OpenAI, Claude y seis proveedores más con router y respaldo; todos los remotos sin probar con claves reales (antes 3) |
-| Ingeniería autónoma | 15 | 2 | Crear y reparar con errores reales, siempre con aprobación; sin verificación automática (antes 1) |
-| Arquitectura multiagente | 10 | 0 | Un agente a la vez |
+| Ingeniería autónoma | 15 | 5 | Proceso por etapas con verificación en el navegador, Corrector y reversión del pulido; solo apps web y solo con modelo simulado (antes 2) |
+| Arquitectura multiagente | 10 | 3 | Ocho roles con contratos y puertas, de uno en uno; sin paralelismo, memoria por agente ni medición de calidad (antes 0) |
 | Tutor inteligente | 15 | 4 | Lección estructurada, tres niveles, explicar selección, pregunta de comprobación; sin seguimiento del alumno (antes 1) |
 | Academia y evaluación | 10 | 0 | No existe |
 | Seguridad | 10 | 6 | Lo anterior más vista previa aislada sin red y clave separada, con pruebas (antes 5) |
-| Control de costos | 5 | 2 | Bloqueo de pago, lista permitida por ejecución y conteo de tokens; sin presupuestos (antes 1) |
+| Control de costos | 5 | 3 | Bloqueo de pago, lista permitida por ejecución, conteo de tokens y tope de llamadas por proceso (antes 1) |
 | Integraciones | 5 | 0 | No existen |
 | Operación local y cloud | 5 | 1 | Solo local |
 | Rendimiento y estabilidad | 5 | 2 | Pruebas unitarias y recorrido completo en navegador; sin medición de rendimiento (antes 1) |
-| **Total** | **100** | **26** | |
+| **Total** | **100** | **33** | |
 
 La puntuación es subjetiva en parte, pero cada cifra tiene su motivo en la tabla anterior. Ninguna subida se basa en pruebas con un modelo real ni con claves reales.

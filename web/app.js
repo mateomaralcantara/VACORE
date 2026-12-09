@@ -9,12 +9,13 @@ const CLOUD = ['groq', 'gemini', 'openrouter', 'mistral', 'deepseek', 'cerebras'
 const CLOUD_LABEL = {groq: 'Groq', gemini: 'Gemini', openrouter: 'OpenRouter', mistral: 'Mistral', deepseek: 'DeepSeek', cerebras: 'Cerebras', openai: 'OpenAI', anthropic: 'Claude'};
 const EDIT_MODES = ['builder', 'coder', 'debug'];
 const MAX_CONTEXT_FILES = 8, MAX_CONTEXT_BYTES = 48000;
-const RUN_LABEL = {builder: 'Construir', coder: 'Modificar', debug: 'Reparar', tutor: 'Explicar', architect: 'Analizar', review: 'Revisar'};
+const RUN_LABEL = {pipeline: 'Iniciar proceso completo', builder: 'Construir', coder: 'Modificar', debug: 'Reparar', tutor: 'Explicar', architect: 'Analizar', review: 'Revisar'};
 
 const state = {
   allow: new Set(), projects: [], pid: '', tree: [], picked: new Set(), file: null, dirty: false,
   runId: null, run: null, change: null, poll: null, models: null, pending: false,
   logs: [], view: 'studio',
+  pipeId: null, pipeline: null, pipePoll: null, verifying: false, verifyNote: '', pipeRuns: 0, shownLesson: null,
 };
 
 // ---------- helpers ----------
@@ -70,7 +71,7 @@ async function restoreLastRun() {
 async function selectProject(id) {
   if (!confirmDiscard()) { $('project').value = state.pid; return; }
   Object.assign(state, {pid: id, runId: null, run: null, change: null, file: null, dirty: false});
-  clearTimeout(state.poll); state.picked.clear();
+  clearTimeout(state.poll); clearTimeout(state.pipePoll); state.picked.clear(); Object.assign(state, {pipeId: null, pipeline: null, verifying: false, pipeRuns: 0, shownLesson: null}); renderPipeline();
   $('project').value = id;
   $('root').textContent = state.projects.find(x => x.id === id)?.root || '';
   closeEditor(); renderRun(); renderLesson(null);
@@ -78,6 +79,7 @@ async function selectProject(id) {
   $('mode').value = state.tree.length ? 'coder' : 'builder'; updateRunLabel();
   refreshPreview();
   await restoreLastRun();
+  await restorePipeline();
   if (state.view === 'memory') await loadMemory();
   if (state.view === 'history') await loadHistory();
 }
@@ -261,7 +263,7 @@ $('detectSettings').onclick = safe(detect);
 $('provider').onchange = renderModels;
 
 // ---------- runs ----------
-function updateRunLabel() { $('run').textContent = RUN_LABEL[$('mode').value] || 'Ejecutar'; }
+function updateRunLabel() { $('run').textContent = RUN_LABEL[$('mode').value] || 'Ejecutar'; $('autonomyBox').hidden = $('mode').value !== 'pipeline'; }
 $('mode').onchange = updateRunLabel;
 
 async function startRun(mode, objective, extra = {}) {
@@ -287,6 +289,15 @@ async function startRun(mode, objective, extra = {}) {
   if (extra.selection) body.selection = extra.selection;
   state.pending = true; $('run').disabled = true;
   try {
+    if (mode === 'pipeline') {
+      const calls = 'Un proceso completo hace unas 8 a 16 llamadas a modelos (límite 40): especifica, planifica, construye, prueba, revisa, corrige, pule y documenta. Con modelos locales puede tardar bastante.';
+      if (!confirm(calls + '\n\nLos cambios se aplican en la carpeta del proyecto y se pueden revertir uno a uno. ¿Empezar?')) return;
+      body.autonomy = $('autonomy').value; body.verify = 'browser';
+      const pr = await api(url('pipelines'), body);
+      notice('Proceso iniciado. Verás cada etapa en el panel «Proceso completo».');
+      await showPipeline(pr.id);
+      return;
+    }
     const r = await api(url('runs'), body);
     renderLesson(null, 'El modelo está trabajando… Con modelos locales puede tardar varios minutos. El cronómetro de arriba indica que sigue activo.');
     await showRun(r.id);
@@ -456,12 +467,16 @@ function renderConsole() {
   for (const l of state.logs) box.append(el('div', `[${l.kind}] ${l.text}`, 'log ' + l.kind));
   box.scrollTop = box.scrollHeight;
 }
+// Waiters for the verification driver: the preview announces 'ready' and sends each test result.
+const hub = {ready: [], test: []};
 window.addEventListener('message', e => {
   // Only accept messages from our own preview iframe.
   if (e.source !== $('preview').contentWindow || !e.data || e.data.vacorePreview !== true) return;
+  if (e.data.kind === 'test') { hub.test.splice(0).forEach(f => f(e.data.result)); return; }
   const kind = ['log', 'info', 'warn', 'error', 'ready'].includes(e.data.kind) ? e.data.kind : 'log';
   if (state.logs.length < 200) state.logs.push({kind, text: String(e.data.text).slice(0, 600)});
   renderConsole();
+  if (kind === 'ready') hub.ready.splice(0).forEach(f => f(true));
 });
 $('refreshPreview').onclick = safe(() => { requireProject(); refreshPreview(); });
 $('openPreview').onclick = safe(() => { requireProject(); window.open(previewUrl(), '_blank', 'noopener'); });
@@ -470,6 +485,175 @@ $('repair').onclick = safe(async () => {
   $('mode').value = 'debug'; updateRunLabel();
   await startRun('debug', 'Corrige los errores que aparecen en la vista previa del proyecto.', {errors});
 });
+
+// ---------- complete process (pipeline) ----------
+const PIPE_WAIT = {
+  approve_spec: 'Revisa la especificación', approve_plan: 'Revisa el plan', approve_step: 'Revisa los cambios del paso', approve_fix: 'Revisa la corrección',
+  approve_polish: 'Revisa el pulido', approve_review: 'Revisa los hallazgos', browser_verify: 'Probando en el navegador', budget: 'Límite de llamadas alcanzado',
+  stuck: 'El Corrector necesita tu decisión', resume: 'Pausado tras reiniciar VACORE', final_accept: 'Aceptación final',
+};
+const CRIT_BADGE = {pass: ['✔ pasa', 'ok'], fail: ['✘ falla', 'bad'], manual: ['👁 revisar tú', 'warn'], pending: ['· pendiente', 'muted']};
+const SEV = {alta: 'bad', media: 'warn', baja: 'muted'};
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function once(list, ms, onTimeout) {
+  return new Promise(res => {
+    const f = v => { clearTimeout(t); res(v); };
+    const t = setTimeout(() => { const i = list.indexOf(f); if (i >= 0) list.splice(i, 1); res(onTimeout); }, ms);
+    list.push(f);
+  });
+}
+async function restorePipeline() {
+  const p = state.pid, rows = await api(url('pipelines'));
+  if (p !== state.pid) return;
+  const active = rows.find(r => ['running', 'waiting'].includes(r.status));
+  if (active) await showPipeline(active.id);
+}
+async function showPipeline(id) { clearTimeout(state.pipePoll); state.pipeId = id; state.pipeRuns = 0; state.shownLesson = null; await refreshPipeline(id); }
+async function refreshPipeline(id) {
+  const p = await api('pipelines/' + id);
+  if (id !== state.pipeId) return;
+  state.pipeline = p; renderPipeline(); await handlePipeline(p);
+}
+async function handlePipeline(p) {
+  clearTimeout(state.pipePoll);
+  if (p.runs.length !== state.pipeRuns) { state.pipeRuns = p.runs.length; await loadTree(); if (!(p.status === 'waiting' && p.waiting_for === 'browser_verify')) refreshPreview(); }
+  if (p.status === 'running') { state.pipePoll = setTimeout(() => safe(() => refreshPipeline(p.id))(), 1500); return; }
+  if (p.status === 'waiting' && p.waiting_for === 'browser_verify') { driveVerify(p).catch(e => notice(e.message, true)); return; }
+  if (p.status === 'waiting' && p.pending_run && state.runId !== p.pending_run) {
+    await showRun(p.pending_run);
+    if (state.run?.changes?.[0]) await openChange(state.run.changes[0].id);
+  }
+  if (p.lesson_run && p.lesson && state.shownLesson !== p.lesson_run) {
+    state.shownLesson = p.lesson_run; await showRun(p.lesson_run); renderLesson(state.run);
+  }
+}
+// The studio is the browser: it loads each test on a fresh copy of the preview, runs it there and reports what happened.
+async function driveVerify(p) {
+  if (state.verifying) return;
+  state.verifying = true;
+  try {
+    const results = [], errors = new Set(), tests = p.tests || [];
+    const fresh = async () => {
+      const w = once(hub.ready, 6000, null); refreshPreview(); const ok = await w;
+      if (!ok) errors.add('La vista previa no terminó de cargar.');
+      await sleep(150);
+    };
+    const gather = () => state.logs.filter(l => l.kind === 'error').forEach(l => errors.add(l.text));
+    state.verifyNote = 'Cargando la vista previa…'; renderPipeline(); await fresh(); gather();
+    for (let i = 0; i < tests.length; i++) {
+      if (state.pipeId !== p.id) return;
+      const t = tests[i]; state.verifyNote = `Prueba ${i + 1} de ${tests.length}: ${t.name}`; renderPipeline();
+      await fresh();
+      const w = once(hub.test, 8000, {ok: false, detail: 'La prueba no respondió: la página puede estar bloqueada o en un bucle.'});
+      $('preview').contentWindow.postMessage({vacoreTest: true, test: t}, '*');
+      const r = await w; gather();
+      results.push({criterion: t.criterion, name: t.name, ok: r.ok === true, detail: String(r.detail || '')});
+    }
+    if (state.pipeId !== p.id) return;
+    state.verifyNote = 'Enviando resultados…'; renderPipeline();
+    await api(`pipelines/${p.id}/verify`, {errors: [...errors].slice(0, 20), results});
+  } finally { state.verifying = false; state.verifyNote = ''; }
+  await refreshPipeline(p.id);
+}
+async function pipeAct(action, body = {}, after) {
+  const p = state.pipeline; if (!p) return;
+  await api(`pipelines/${p.id}/${action}`, body);
+  state.shownLesson = null; await refreshPipeline(p.id); await loadTree(); if (after) after();
+}
+function list(items, cls) { const ul = el('ul', undefined, cls); items.forEach(x => ul.append(el('li', x))); return ul; }
+function renderSpec(p) {
+  const d = el('div', undefined, 'pipe-block'), s = p.spec;
+  d.append(el('h4', s.title), el('p', s.summary));
+  if (s.features?.length) { d.append(el('strong', 'Funciones')); d.append(list(s.features)); }
+  if (s.assumptions?.length) { d.append(el('strong', 'Supuestos del agente')); d.append(list(s.assumptions)); }
+  if (s.questions?.length) { d.append(el('strong', 'El agente pregunta (respóndele en «Pedir cambios»)', 'warn-text')); d.append(list(s.questions)); }
+  return d;
+}
+function renderPlan(p) {
+  const d = el('div', undefined, 'pipe-block'), pl = p.plan;
+  d.append(el('h4', 'Archivos')); d.append(list(pl.files.map(f => f.path + (f.purpose ? ' — ' + f.purpose : ''))));
+  d.append(el('h4', 'Pasos')); d.append(list(pl.steps.map(s => `${s.id} ${s.title} → ${s.files.join(', ')} (cubre ${s.covers.join(', ') || '—'})`)));
+  if (pl.risks?.length) { d.append(el('h4', 'Riesgos')); d.append(list(pl.risks)); }
+  return d;
+}
+function renderCriteria(list_) {
+  const t = el('table', undefined, 'crit'), head = el('tr');
+  ['', 'Criterio de aceptación', 'Estado', 'Evidencia'].forEach(h => head.append(el('th', h))); t.append(head);
+  for (const c of list_) {
+    const [txt, cls] = CRIT_BADGE[c.status] || CRIT_BADGE.pending, tr = el('tr');
+    tr.append(el('td', c.id), el('td', c.text + (c.check === 'manual' ? ' (manual)' : '')), el('td', txt, 'badge ' + cls), el('td', c.evidence || '', 'muted'));
+    t.append(tr);
+  }
+  return t;
+}
+function renderFindings(items) {
+  const d = el('div', undefined, 'pipe-block');
+  for (const f of items) { const row = el('div', undefined, 'finding'); row.append(el('span', f.severity, 'badge ' + (SEV[f.severity] || '')), el('span', ` ${f.file || ''} ${f.where ? '· ' + f.where : ''}: ${f.problem}` + (f.fix ? ' → ' + f.fix : ''))); d.append(row); }
+  return d;
+}
+function pipeActions(p) {
+  const bar = el('div', undefined, 'toolbar'), w = p.waiting_for;
+  const A = (text, fn, cls) => bar.append(btn(text, fn, cls || 'secondary'));
+  if (w === 'approve_spec' || w === 'approve_plan') {
+    const fb = el('textarea'); fb.rows = 2; fb.placeholder = 'Opcional: qué cambiarías (se lo pasamos al agente)'; fb.setAttribute('aria-label', 'Cambios que pides');
+    A('Aprobar y seguir', () => pipeAct('approve', {confirm: true}), 'primary');
+    A('Pedir cambios', async () => { if (!fb.value.trim()) throw Error('Escribe qué quieres cambiar.'); await pipeAct('revise', {feedback: fb.value}); });
+    return [fb, bar];
+  }
+  if (['approve_step', 'approve_fix', 'approve_polish'].includes(w)) A('Aplicar cambios y seguir', async () => { if (confirm('¿Aplicar los cambios mostrados en el panel Código y continuar?')) await pipeAct('approve', {confirm: true}, refreshPreview); }, 'primary');
+  else if (w === 'approve_review') A('Continuar', () => pipeAct('approve', {confirm: true}), 'primary');
+  else if (w === 'browser_verify') A('Verificar sin navegador', () => pipeAct('resume', {action: 'static_only'}));
+  else if (w === 'budget') A('Darle 10 llamadas más', () => pipeAct('resume', {action: 'more_calls'}), 'primary');
+  else if (w === 'stuck') { A('2 rondas más del Corrector', () => pipeAct('resume', {action: 'more_rounds'}), 'primary'); A('Seguir con los fallos anotados', () => pipeAct('resume', {action: 'accept_as_is'})); }
+  else if (w === 'resume') A('Continuar', () => pipeAct('resume', {action: 'continue'}), 'primary');
+  else if (w === 'final_accept') A('Aceptar proyecto', async () => { await pipeAct('approve', {confirm: true}); notice('Proyecto aceptado. Quedó una nota en la Memoria.'); }, 'primary');
+  return [bar];
+}
+async function cancelPipeline() { if (state.pipeline && confirm('¿Cancelar el proceso? Lo ya aplicado se queda en el proyecto (puedes revertirlo en Cambios).')) await pipeAct('cancel', {}); }
+function renderPipeline() {
+  const p = state.pipeline, box = $('pipe');
+  if (!p) { box.hidden = true; box.replaceChildren(); return; }
+  box.hidden = false; box.replaceChildren();
+  const head = el('div', undefined, 'pipe-head'), active = ['running', 'waiting'].includes(p.status);
+  const status = {running: 'Trabajando…', waiting: PIPE_WAIT[p.waiting_for] || 'En pausa', done: 'Terminado', failed: 'Falló', cancelled: 'Cancelado'}[p.status];
+  head.append(el('h2', 'Proceso completo'), el('span', status, 'pill ' + (p.status === 'failed' ? 'bad' : p.status === 'done' ? '' : p.status === 'waiting' ? 'warn' : 'dim')));
+  if (active) head.append(btn('Cancelar proceso', cancelPipeline));
+  box.append(head);
+  const st = el('ol', undefined, 'stepper');
+  p.progress.forEach(s => st.append(el('li', s.label, 'chip ' + s.state)));
+  box.append(st);
+  if (p.status === 'failed') box.append(el('p', p.error || 'El proceso falló.', 'error-text'));
+  if (p.status === 'waiting') {
+    box.append(el('p', p.wait_msg, 'pipe-msg'));
+    if (p.waiting_for === 'browser_verify' && state.verifyNote) box.append(el('p', state.verifyNote, 'muted'));
+    if (p.waiting_for === 'approve_spec' && p.spec) box.append(renderSpec(p));
+    if (p.waiting_for === 'approve_plan' && p.plan) box.append(renderPlan(p));
+    if (['approve_review', 'stuck'].includes(p.waiting_for)) {
+      const items = p.waiting_for === 'stuck' ? (p.stuck?.failures || []).map(f => ({severity: 'alta', file: f.file || f.criterion || f.kind, problem: f.detail || f.test || '', fix: ''})) : p.findings;
+      if (items.length) box.append(renderFindings(items));
+    }
+    pipeActions(p).forEach(x => box.append(x));
+  }
+  if (p.criteria?.length && (p.criteria.some(c => c.status !== 'pending') || ['final_accept', 'done'].includes(p.waiting_for) || p.status === 'done')) box.append(renderCriteria(p.criteria));
+  if (p.report) {
+    const r = p.report, d = el('div', undefined, 'pipe-block');
+    d.append(el('p', `Criterios: ${r.counts.pass} pasan · ${r.counts.fail} fallan · ${r.counts.manual} para revisar tú. Verificación ${r.verified}. Pulido ${r.polish}. ${r.fix_rounds} ronda(s) del Corrector, ${r.reviews} revisión(es).`));
+    if (r.accepted_with_failures) d.append(el('p', 'Seguiste adelante con fallos anotados: revísalos antes de usar la app.', 'warn-text'));
+    if (r.open_findings.length) { d.append(el('strong', 'Hallazgos abiertos')); d.append(renderFindings(r.open_findings)); }
+    if (r.notes.length) { d.append(el('strong', 'Notas de mejora opcionales')); d.append(list(r.notes.map(n => `${n.file}: ${n.problem}`))); }
+    box.append(d);
+  }
+  const foot = el('div', undefined, 'muted tiny');
+  foot.textContent = `Llamadas ${p.usage.calls}/${p.request.max_calls} · rondas del Corrector ${p.fix_round}/${p.request.max_fix_rounds} · modelos: ${p.models.join(', ') || '—'} · habilidades: ${p.skills.join(', ') || '—'} · autonomía: ${p.request.autonomy}`;
+  box.append(foot);
+  const det = el('details'); det.append(el('summary', 'Registro del proceso')); det.append(el('pre', p.log.map(l => `${l.t.slice(11, 19)} [${l.stage}] ${l.msg}`).join('\n')));
+  box.append(det);
+}
+async function loadAgents() {
+  const c = await api('catalog'), box = $('agentsInfo'); box.replaceChildren();
+  box.append(el('p', 'Agentes: ' + c.agents.roles.join(' · ')));
+  box.append(list(c.agents.skills.map(s => `${s.name}${s.always ? ' (siempre)' : ' (si el proyecto menciona: ' + s.when.join(', ') + ')'} — roles: ${s.roles.join(', ')}${s.builtin ? '' : ' · tuya'}`)));
+}
 
 // ---------- memory ----------
 async function loadMemory() {
@@ -518,7 +702,7 @@ window.addEventListener('beforeunload', e => { if (state.dirty) { e.preventDefau
     const h = await api('health');
     $('health').textContent = 'Local · v' + h.version; $('version').textContent = 'v' + h.version;
     $('projectsDir').textContent = h.projects_dir; $('newDir').textContent = h.projects_dir;
-    await detect();
+    await detect(); loadAgents().catch(() => {});
     await loadProjects();
     updateRunLabel();
   } catch (e) { notice(e.message, true); }

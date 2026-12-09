@@ -57,7 +57,7 @@ class Pipeline:
               'spec': None, 'plan': None, 'criteria': [], 'step_index': 0, 'tests': None, 'tests_regen': 0, 'verify': None, 'static': [], 'apply_failures': [],
               'findings': [], 'fix_round': 0, 'fix_source': None, 'review_round': 0, 'reviewed_hash': None, 'code_hash': None, 'history': [],
               'polish': {'done': False, 'pending': False, 'run': None, 'reverted': False}, 'pending_run': None, 'built_by': [], 'models': [], 'skills': [],
-              'usage': {'calls': 0, 'input_tokens': 0, 'output_tokens': 0}, 'runs': [], 'log': [], 'lesson': None, 'report': None, 'error': None,
+              'usage': {'calls': 0, 'input_tokens': 0, 'output_tokens': 0}, 'runs': [], 'log': [], 'lesson': None, 'lesson_run': None, 'report': None, 'error': None,
               'stuck': None, 'feedback': None, 'plan_feedback': None, 'accepted_with_failures': False, 'verified_in': None}
         id = self.s.create_pipeline(pid, pl); self._spawn(id); return id
 

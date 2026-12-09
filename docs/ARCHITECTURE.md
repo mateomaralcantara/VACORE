@@ -1,6 +1,6 @@
 # Arquitectura
 
-## Arquitectura actual (0.3.0, verificada en Linux)
+## Arquitectura actual (0.4.0, verificada en Linux; el proceso completo se describe en AGENT_HARNESS.md)
 
 ```
 Navegador (127.0.0.1:3015)

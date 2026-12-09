@@ -1,4 +1,4 @@
-# Estado actual verificado — VACORE Studio 0.3.0
+# Estado actual verificado — VACORE Studio 0.4.0
 
 Fecha: 2026-12-08. Base anterior: 0.2.0 (`05118ee`).
 Método: lectura del código, pruebas unitarias y un recorrido completo en navegador (Chromium con Playwright) con un modelo simulado, todo en Linux.
@@ -7,11 +7,21 @@ Método: lectura del código, pruebas unitarias y un recorrido completo en naveg
 
 | Elemento | Valor |
 |---|---|
-| Backend | `vacore/core.py` (250 líneas), `vacore/engine.py` (295), `vacore/server.py` (136), `vacore/providers.py` (80), `vacore/router.py` (81) |
+| Backend | `vacore/core.py` (250 líneas), `vacore/engine.py` (295), `vacore/server.py` (136), `vacore/providers.py` (80), `vacore/router.py` (87), `vacore/pipeline.py`, `vacore/prompts.py`, `vacore/staticcheck.py`, `vacore/doctor.py` |
 | Frontend | `web/index.html` (167), `web/app.js` (525), `web/style.css` (173) |
-| Pruebas | `tests/test_core.py` (23), `tests/test_routing.py` (24) y `tests/test_envfile.py` (8) y `tests/test_doctor.py` (6): 61 en total. `scripts/e2e/`: recorrido en navegador (opcional, requiere Node y Playwright) |
+| Pruebas | `tests/test_core.py` (23), `tests/test_routing.py` (24) y `tests/test_envfile.py` (8) y `tests/test_doctor.py` (6) y `tests/test_pipeline.py` (20): 81 en total. `scripts/e2e/`: recorrido en navegador (opcional, requiere Node y Playwright) |
 | Dependencias de ejecución | Solo biblioteca estándar de Python. Opcional: SDK `anthropic` para usar Claude |
 | Almacenamiento | SQLite en `.vacore/state.sqlite3` (ignorado por Git). Proyectos nuevos en `~/VACORE-Proyectos` o `VACORE_PROJECTS_DIR` |
+
+## Novedades de 0.4.0
+
+- **Proceso completo por etapas** (`vacore/pipeline.py`): especificación, arquitectura, construcción, verificación, revisión, corrección, pulido, documentación y aceptación, con puertas comprobadas por código. Detalle en `docs/AGENT_HARNESS.md`.
+- **Agente Corrector**: corrige fallos medidos (pruebas, consola, estático, revisión), con historial, subida de nivel y límite de rondas.
+- **Pruebas en el navegador**: pasos declarativos (lista cerrada) que el estudio ejecuta en la vista previa aislada.
+- **Prompts y habilidades como archivos** (`vacore/prompts`, `vacore/skills`), elegidas por el orquestador; habilidades propias con `VACORE_SKILLS_DIR`.
+- Revisor de otro proveedor que el Constructor (preferencia), presupuesto de llamadas, estado persistente y reanudable, pulido que se revierte si rompe algo.
+- `scripts/bench.py`: cinco proyectos de referencia para comparar modelos y prompts. `vacore/staticcheck.py`: comprobación estática de HTML, JS y CSS.
+- **No verificado:** ningún modelo real ha ejecutado el proceso; los prompts y niveles por rol son suposiciones iniciales.
 
 ## Novedades de 0.3.0
 
@@ -66,7 +76,7 @@ Todas las rutas `/api/*` exigen `X-Vacore-Token`. Los POST exigen `Origin` local
 
 | Comprobación | Resultado | Entorno |
 |---|---|---|
-| `python -m unittest discover -s tests -v` | 61 pruebas, OK | Python 3.13, Linux |
+| `python -m unittest discover -s tests -v` | 81 pruebas, OK | Python 3.13, Linux |
 | `node --check web/app.js` | Sin errores | Node 22, Linux |
 | Recorrido en navegador (`scripts/e2e/`) | OK (ver detalle abajo) | Chromium, Linux, modelo simulado |
 | 0.2.0 en Windows con Ollama | Crear una calculadora de propinas con `qwen2.5-coder:3b` funcionó (capturas del usuario) | Windows; 0.3.0 no probada ahí |

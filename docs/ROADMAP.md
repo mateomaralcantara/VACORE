@@ -11,6 +11,12 @@
 - Historial, eventos, conteo de tokens cuando disponible, reintento de ejecuciones interrumpidas, reconciliación de escrituras.
 - Pruebas unitarias e integración HTTP y proveedor simulado (solo test).
 
+## Añadido en 0.4.0
+
+- Proceso completo con nueve etapas, agente Corrector, pruebas en el navegador, prompts y habilidades como archivos, presupuesto y estado reanudable. Ver `docs/AGENT_HARNESS.md`.
+- Banco de proyectos de referencia (`scripts/bench.py`). **Pendiente:** ejecutarlo con modelos reales y ajustar prompts, niveles por rol y límites con esos datos.
+- **Pendiente (fase E):** ejecutar apps de Python y backends en un sandbox, y conectar Claude Code y Codex sobre una copia aislada del proyecto con los cambios entregados como pendientes.
+
 ## Añadido en 0.3.0
 
 - Groq, Gemini, OpenRouter, Mistral, DeepSeek y Cerebras con un adaptador común, bloqueados por defecto.

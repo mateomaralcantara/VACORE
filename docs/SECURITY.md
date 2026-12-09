@@ -62,3 +62,10 @@ Este documento describe lo que la aplicación hace hoy. Cada control indica si e
 - Ninguna clave se escribe en el repositorio, en la base de datos ni en los registros.
 - Todo contenido de herramientas externas, incluido el código del proyecto, se trata como dato no confiable.
 - Cualquier cambio en controles de esta tabla requiere prueba nueva o actualizada.
+
+
+## Proceso completo (0.4.0)
+
+- En los niveles `puntos` y `auto` el proceso aplica cambios al proyecto sin pedir confirmación en cada paso. Siempre se guardan versiones previas y la aceptación final la da el usuario.
+- La vista previa ejecuta un corredor de pruebas fijo (`postMessage`); los pasos de prueba que escribe el modelo son datos declarativos de una lista cerrada (clic, escribir, esperar texto, etc.), nunca código.
+- Un tope de llamadas por proceso (`max_calls`, 40 por defecto, 150 como máximo) limita el gasto.

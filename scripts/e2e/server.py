@@ -8,6 +8,7 @@ sys.path.insert(0, repo)
 from vacore import server as srv_mod
 from vacore.core import Store
 from vacore.engine import Engine
+from vacore.pipeline import Pipeline
 from vacore.providers import ProviderError, COMPAT
 
 INDEX = '''<!doctype html>
@@ -34,7 +35,35 @@ actualizr();
 '''
 APP_FIXED = APP_BUG.replace("fetch('https://example.com/tasas').catch(() => console.warn('Sin conexión externa'));\n", '').replace('actualizr();', 'actualizar();')
 
-def fake(provider, model, messages, consent):
+APP_P_BUG = APP_FIXED.replace('total * pct / 100', 'total * pct / 10')   # real logic bug: tip is 10x too big
+PIPE_CALLS = []
+
+def pipeline_role(role, data):
+    """Scripted answers for the complete process. The tests below run for real, in the browser, against this code."""
+    PIPE_CALLS.append(role)
+    lesson = {'summary': 'La app calcula la propina y el total al escribir.', 'steps': [{'path': 'app.js', 'what': 'Calcula con los valores de los campos.', 'why': 'Así el resultado se actualiza solo.'}],
+              'concepts': [{'name': 'Evento input', 'explanation': 'Se dispara cada vez que escribes en un campo.'}], 'check_question': '¿Qué pasa si el porcentaje es 0?'}
+    if role == 'producto':
+        return {'title': 'Calculadora de propinas', 'summary': 'Calcula la propina y el total a pagar.', 'features': ['Campo de total', 'Campo de porcentaje'], 'assumptions': ['Moneda sin símbolo'],
+                'criteria': [{'text': 'Con total 80 y 15% la propina es 12.00', 'check': 'auto'}, {'text': 'Con total 80 y 15% el total a pagar es 92.00', 'check': 'auto'}, {'text': 'Se ve limpia y legible', 'check': 'manual'}]}
+    if role == 'arquitecto':
+        return {'files': [{'path': 'index.html', 'purpose': 'estructura'}, {'path': 'style.css', 'purpose': 'estilos'}, {'path': 'app.js', 'purpose': 'lógica'}],
+                'steps': [{'title': 'Estructura y estilos', 'files': ['index.html', 'style.css'], 'covers': ['C3']}, {'title': 'Lógica del cálculo', 'files': ['app.js'], 'covers': ['C1', 'C2']}], 'risks': ['Campos vacíos']}
+    if role == 'constructor':
+        if data['paso_actual']['id'] == 'S1': return {'answer': 'Estructura lista.', 'plan': [], 'changes': [{'path': 'index.html', 'content': INDEX}, {'path': 'style.css', 'content': CSS}], 'lesson': lesson}
+        return {'answer': 'Lógica lista.', 'plan': [], 'changes': [{'path': 'app.js', 'content': APP_P_BUG}], 'lesson': lesson}
+    if role == 'probador':
+        t = lambda c, name, sel, val: {'criterion': c, 'name': name, 'steps': [{'do': 'type', 'sel': '#total', 'value': '80'}, {'do': 'type', 'sel': '#pct', 'value': '15'}, {'do': 'expect_text', 'sel': sel, 'value': val}]}
+        return {'tests': [t('C1', 'propina de 80 al 15%', '#propina', '12.00'), t('C2', 'total a pagar', '#pagar', '92.00')]}
+    if role == 'revisor': return {'verdict': 'aprobado', 'findings': [{'severity': 'baja', 'file': 'style.css', 'problem': 'El contraste del texto secundario podría ser mayor.'}]}
+    if role == 'corrector':
+        return {'answer': 'F1: la propina salía 10 veces mayor; dividía entre 10 en vez de 100. Corregido.', 'plan': ['Dividir entre 100'], 'changes': [{'path': 'app.js', 'content': APP_FIXED}], 'lesson': lesson}
+    if role == 'pulido': return {'answer': 'Nada seguro que mejorar.', 'plan': [], 'changes': []}
+    return {'answer': 'README listo.', 'plan': [], 'changes': [{'path': 'README.md', 'content': '# Calculadora de propinas\nAbre index.html en el navegador.\n'}], 'lesson': lesson}
+
+def fake(provider, model, messages, consent, raw=False):
+    if '[ROL:' in messages[0]['content']:
+        return pipeline_role(messages[0]['content'].split('[ROL:')[1].split(']')[0], json.loads(messages[1]['content'])), {'input_tokens': 500, 'output_tokens': 300, 'cost_usd': None}
     if provider == 'groq':  # simulated rate limit, to exercise the automatic fallback
         raise ProviderError('Proveedor respondió HTTP 429 (límite de uso alcanzado).', 429)
     data = json.loads(messages[1]['content'])
@@ -70,5 +99,6 @@ MODELS = {'ollama': {'available': True, 'models': ['qwen2.5-coder:3b']}, 'openai
 srv_mod.models = lambda: MODELS
 server = srv_mod.Server(port, Store(work / 'state.sqlite3'))
 server.engine = Engine(server.store, fake, lambda: MODELS)
+server.pipeline = Pipeline(server.engine)
 print('ready', flush=True)
 server.serve_forever()

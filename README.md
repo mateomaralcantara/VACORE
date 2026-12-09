@@ -105,6 +105,16 @@ python start.py
 
 Claude Code y Codex todavía no están conectados: necesitan una copia aislada del proyecto (ver `docs/MODEL_ROUTING.md`).
 
+## Proceso completo (calidad)
+
+En **Acción** elige **Proceso completo (calidad)** y pulsa **Iniciar proceso completo**. En vez de una sola respuesta, el proyecto pasa por especificación, arquitectura, construcción, verificación en el navegador, revisión, corrección, pulido, documentación y aceptación. Verás cada etapa en el panel «Proceso completo».
+
+- Cada etapa tiene una puerta que comprueba el código: criterios de aceptación cubiertos, pruebas ejecutadas de verdad en la vista previa y sin hallazgos graves. El **agente Corrector** arregla lo que falle, hasta 3 rondas.
+- Eliges la **autonomía**: paso a paso, con puntos de control (por defecto) o autónomo. La aceptación final siempre te la pregunta.
+- Es más lento y hace más llamadas que un encargo simple (unas 8 a 16, con tope de 40). Con modelos de pago, cuesta más.
+- Detalle, puertas y límites: `docs/AGENT_HARNESS.md`. Mide modelos y prompts con `python scripts/bench.py`.
+- Solo apps web de HTML, CSS y JavaScript: es lo único que se puede probar en la vista previa.
+
 ## Claude (de pago, bloqueado por defecto)
 
 VACORE usa Claude Opus 5.5 (`claude-opus-5-5`) con esfuerzo alto. Cada ejecución envía tu objetivo y los archivos de contexto a Anthropic. Los cargos van a tu cuenta de la Claude Console, no a tu suscripción de claude.ai.
