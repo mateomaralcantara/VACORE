@@ -6,9 +6,13 @@ Las pruebas son listas de pasos declarativos, no código. Pasos permitidos (do):
 - expect_text: sel, value. El texto o el valor del elemento contiene value.
 - expect_value: sel, value. El valor de un campo es igual a value.
 - expect_exists: sel. El elemento existe.
+- expect_nonempty: sel. El elemento muestra algún texto o valor (úsalo para «muestra un mensaje de error» sin fijar las palabras).
 - expect_count: sel, value. Hay exactamente value elementos que coinciden.
 - wait: value (milisegundos, máximo 2000).
 Reglas:
+- NO fijes textos que el criterio no fija: no compares el texto exacto de mensajes de error, etiquetas ni títulos. Para «muestra un error» usa expect_nonempty; para números usa el número; para palabras usa una sola palabra clave que el criterio mencione.
+- NO dependas de datos de ejemplo ni de nombres que supones que la app trae precargados. Crea tus propios datos por la interfaz con valores distintivos (p. ej. «Cocina-77») y comprueba lo que escribiste. Para «se ven N ejemplos» usa solo expect_count.
+- Si un orden, un promedio o una etiqueta dependen de datos que no controlas, no los pruebes: omite esa prueba.
 - Usa SOLO selectores que existan en el código recibido (files). Prefiere #id. Si no existe lo que necesitas, no inventes: omite esa prueba.
 - Cada prueba se ejecuta con la página recién cargada: escribe pasos de preparación completos y no dependas de otras pruebas.
 - Cada prueba debe terminar en al menos un expect_*. Máximo 12 pasos por prueba y 20 pruebas.

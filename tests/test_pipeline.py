@@ -39,6 +39,7 @@ class Script:
         return {'verdict': 'aprobado', 'findings': [{'severity': 'baja', 'file': 'style.css', 'problem': 'Podría tener más contraste'}]}
     def corrector(self, d):
         if self.kw.get('never_fix'): return {'answer': 'no sé', 'plan': [], 'changes': []}
+        if self.kw.get('break_first') and self.count('corrector') == 1: return {'answer': 'cambio arriesgado', 'plan': [], 'changes': [{'path': 'app.js', 'content': APP_BUG + '// BREAK\n'}]}
         return {'answer': 'Corregí la operación: era resta.', 'plan': [], 'changes': [{'path': 'app.js', 'content': APP_OK + '// corregido\n'}]}
     def pulido(self, d):
         if self.kw.get('polish_breaks'): return {'answer': 'x', 'plan': [], 'changes': [{'path': 'app.js', 'content': APP_OK + 'function roto( {\n'}]}
@@ -195,6 +196,27 @@ class PipelineTests(unittest.TestCase):
             sent = [d for r, d in self.script.calls if r == role]
             self.assertTrue(sent, role)
             self.assertIn('app.js', [f['path'] for f in sent[0]['files']], role)
+
+    def test_a_corrector_round_that_breaks_working_criteria_is_reverted(self):
+        self.make(break_first=True)
+        def run(pl):
+            app = (self.root / 'app.js').read_text(encoding='utf-8'); res = []
+            for t in pl['tests']:
+                ok = not (t['criterion'] == 'C1' and '// BUG' in app) and not (t['criterion'] == 'C2' and '// BREAK' in app)
+                res.append({'criterion': t['criterion'], 'name': t['name'], 'ok': ok, 'detail': '' if ok else 'falló'})
+            return [], res
+        self.run_browser = run; v = self.start(autonomy='puntos'); v = self.approve(); v = self.approve()
+        v = self.browse()                                    # C1 fails -> round 1 (risky: breaks C2, fixes nothing)
+        v = self.browse()                                    # measured again -> reverted
+        self.assertTrue(any('se revirtió' in e['msg'] for e in v['log']), v['log'])
+        self.assertNotIn('// BREAK', (self.root / 'app.js').read_text(encoding='utf-8'))
+        self.assertEqual([c['status'] for c in v['criteria']][:2], ['fail', 'pass'])        # earlier measurements are kept
+        for _ in range(4):
+            if v['waiting_for'] != 'browser_verify': break
+            v = self.browse()
+        self.assertEqual(v['waiting_for'], 'final_accept')
+        second = [d for r, d in self.script.calls if r == 'corrector'][1]
+        self.assertIn('REVERTIDA', json.dumps(second['historial_de_arreglos'], ensure_ascii=False))
 
 class HelpersTests(unittest.TestCase):
     def test_router_tier_override_and_avoid(self):

@@ -31,6 +31,7 @@ else{var el=document.querySelector(s.sel);if(!el)throw Error('no existe '+s.sel)
 if(s.do==='click')el.click();
 else if(s.do==='type'){el.focus();el.value=String(s.value);el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));}
 else if(s.do==='expect_text'){if(txt(el).indexOf(String(s.value))<0)throw Error(s.sel+' contiene «'+txt(el).trim().slice(0,60)+'» y se esperaba «'+s.value+'»');}
+else if(s.do==='expect_nonempty'){if(txt(el).trim()==='')throw Error(s.sel+' está vacío y se esperaba que mostrara algo');}
 else if(s.do==='expect_value'){if(String(el.value)!==String(s.value))throw Error(s.sel+' vale «'+el.value+'» y se esperaba «'+s.value+'»');}}
 }catch(err){return {ok:false,detail:'Paso '+(i+1)+' ('+s.do+'): '+err.message+(alerts.length?' · la app mostró alert(): «'+alerts.join(' | ')+'» (usa un mensaje dentro de la página, no alert)':'')};}await wait(40);}return {ok:true,detail:''};}
 window.addEventListener('message',function(e){var d=e.data;if(e.source!==parent||!d||d.vacoreTest!==true||!d.test)return;

@@ -71,3 +71,12 @@ Ahora:
 - Las comprobaciones locales (estáticas) leen **todos** los archivos (hasta 600 KB): no cuestan llamadas.
 - Los agentes leen hasta 110 KB y, si algún archivo no cabe, reciben `archivos_no_incluidos_por_tamaño` en lugar de que se descarte en silencio.
 - Los prompts de construcción piden archivos de menos de 50 KB (divide el JavaScript en varios).
+
+## Protección contra regresiones del Corrector (segunda prueba con un modelo real)
+
+Con el código ya visible, una ronda del Corrector reescribió `app.js` y cambió textos y datos de ejemplo. Las pruebas del Probador comparaban palabras exactas que el criterio no fijaba («entre -90 dBm y -30 dBm», «Sala Principal»), así que criterios que antes pasaban (C5, C6) empezaron a fallar: se «dañaron» por una corrección.
+
+Ahora:
+- **Reversión automática.** Si una ronda deja fallar un criterio que antes pasaba y el total de criterios fallidos no mejora, se revierten sus cambios, se conservan las mediciones anteriores y la siguiente ronda recibe «[REVERTIDA: … No repitas este enfoque]». Si mejora en neto pero rompe algo, se conserva y ese fallo llega marcado como `regresion`.
+- **Pruebas menos frágiles.** El Probador tiene un paso nuevo, `expect_nonempty` (el elemento muestra algo), y reglas explícitas: no fijar textos que el criterio no fija, no depender de datos de ejemplo precargados y crear sus propios datos por la interfaz.
+- **El Corrector** tiene la instrucción de no cambiar textos, datos ni ids que funcionan solo porque una prueba espera otras palabras: eso es un error de la prueba.

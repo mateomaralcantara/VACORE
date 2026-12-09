@@ -6,7 +6,7 @@ every model call is a normal run (events, route, staged changes), and the state 
 process can wait for you, survive a restart and be resumed. Nothing is written outside the project folder and every
 applied change keeps its before/after record, so it can be rolled back from the Cambios panel.
 """
-import hashlib, json, re, threading, time
+import copy, hashlib, json, re, threading, time
 from .core import VacoreError, Workspace, MAX_CHANGES, now
 from . import prompts, staticcheck
 from .engine import TUTOR_LEVELS, clean_lesson
@@ -21,7 +21,7 @@ DEFAULT_CALLS, MAX_CALLS = 40, 150
 DEFAULT_ROUNDS, MAX_ROUNDS = 3, 10
 CONTEXT_BYTES = 110_000   # what a model stage may read; a 60-90 KB app.js must fit (earlier 40 KB hid it from the Corrector)
 STATIC_BYTES = 600_000    # local checks cost nothing, so they always see every project file
-TEST_OPS = ('click', 'type', 'expect_text', 'expect_value', 'expect_exists', 'expect_count', 'wait')
+TEST_OPS = ('click', 'type', 'expect_text', 'expect_value', 'expect_exists', 'expect_count', 'expect_nonempty', 'wait')
 SELECTOR = re.compile(r'^[#.\w\[\]=\s>~+:*,"\'()\-]{1,120}$')
 ACTIVE = ('running', 'waiting')
 
@@ -64,7 +64,7 @@ class Pipeline:
         pl = {'status': 'running', 'stage': 'brief', 'waiting_for': None, 'wait_msg': '',
               'request': {'objective': goal, 'autonomy': autonomy, 'verify': verify, 'provider': provider, 'model': model, 'consent': body.get('consent') is True,
                           'auto_providers': auto, 'priority': priority, 'tutor_level': level, 'max_calls': calls, 'max_fix_rounds': rounds, 'polish': body.get('polish', True) is not False},
-              'spec': None, 'plan': None, 'criteria': [], 'step_index': 0, 'tests': None, 'tests_regen': 0, 'verify': None, 'static': [], 'apply_failures': [],
+              'spec': None, 'plan': None, 'criteria': [], 'step_index': 0, 'tests': None, 'tests_regen': 0, 'verify': None, 'static': [], 'apply_failures': [], 'fix_probe': None,
               'findings': [], 'fix_round': 0, 'fix_source': None, 'review_round': 0, 'reviewed_hash': None, 'code_hash': None, 'history': [],
               'polish': {'done': False, 'pending': False, 'run': None, 'reverted': False}, 'pending_run': None, 'built_by': [], 'models': [], 'skills': [],
               'usage': {'calls': 0, 'input_tokens': 0, 'output_tokens': 0}, 'runs': [], 'log': [], 'lesson': None, 'lesson_run': None, 'report': None, 'error': None,
@@ -393,7 +393,7 @@ class Pipeline:
         raise Stop('browser_verify', 'Verificando en el navegador: se abre la vista previa y se ejecutan las pruebas. Mantén abierta la pestaña de VACORE.')
 
     def _finish_verify(self, pl, errors, results, browser):
-        failures = []; byc = {}
+        failures = []; byc = {}; before = copy.deepcopy(pl['criteria']); prev_verify = pl['verify']
         for r in results or []: byc.setdefault(r['criterion'], []).append(r)
         for c in pl['criteria']:
             rs = byc.get(c['id'], [])
@@ -403,6 +403,22 @@ class Pipeline:
             else:
                 bad = [r for r in rs if not r['ok']]; c['status'] = 'fail'; c['evidence'] = '; '.join(f"«{r['name']}»: {r['detail']}" for r in bad)[:400]
                 failures += [{'kind': 'prueba', 'criterion': c['id'], 'test': r['name'], 'detail': r['detail']} for r in bad]
+        probe = pl.get('fix_probe'); pl['fix_probe'] = None
+        if probe and browser and results:
+            was = {c['id'] for c in before if c['status'] == 'pass'}; broke = [c['id'] for c in pl['criteria'] if c['id'] in was and c['status'] == 'fail']
+            failing_before = sum(1 for c in before if c['status'] == 'fail'); failing_after = sum(1 for c in pl['criteria'] if c['status'] == 'fail')
+            if broke and failing_after >= failing_before:
+                # The round made things no better and broke what worked: undo it, keep the earlier measurements, and tell the next round.
+                for c in self.s.run(probe['run'])['changes']:
+                    if c['state'] == 'applied':
+                        try: self.s.apply(c['id'], True)
+                        except VacoreError: pass
+                pl['criteria'] = before; pl['verify'] = prev_verify
+                if pl['history']: pl['history'][-1]['answer'] += f" [REVERTIDA: empeoró, rompió {', '.join(broke)}. No repitas este enfoque]"
+                self._log(pl, f"La ronda del Corrector rompió {', '.join(broke)} sin mejorar nada: se revirtió y el proyecto quedó como antes.")
+                pl['stage'] = 'fix'; pl['fix_source'] = 'verify'; pl['static'] = staticcheck.check(self._read_all(pl, STATIC_BYTES)) + pl['apply_failures']; return
+            for f in failures:
+                if f.get('criterion') in broke: f['regresion'] = True
         for e in dict.fromkeys(errors or []): failures.append({'kind': 'consola', 'detail': e})
         ran_ok = browser and not failures
         for f in pl['static']:
@@ -477,6 +493,7 @@ class Pipeline:
             if pl['tests_regen'] < 1 and pl['fix_source'] == 'verify' and any(f['kind'] == 'prueba' for f in fails):
                 pl['tests'] = None; pl['tests_regen'] += 1; self._log(pl, 'El Corrector no cambió el código: pido regenerar las pruebas por si eran incorrectas.'); return
             pl['stage'] = 'fix'; pl['fix_round'] = req['max_fix_rounds']; return
+        pl['fix_probe'] = {'run': run, 'round': pl['fix_round']} if pl['fix_source'] == 'verify' else None
         self._deliver(pl, run, 'fix', f"Revisa las correcciones de la ronda {pl['fix_round']} y aprueba para aplicarlas.")
 
     # ------------------------------------------------------------------ stage 6: polish
