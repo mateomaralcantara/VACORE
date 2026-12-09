@@ -132,7 +132,8 @@ def _compat(pid,model,messages,consent):
     """Chat completions for Groq, Gemini, OpenRouter, Mistral, DeepSeek and Cerebras (fixed base URLs)."""
     P.check(pid,model,consent)
     url=COMPAT[pid]['base'].rstrip('/')+'/chat/completions'; headers={'Authorization':'Bearer '+os.environ[COMPAT[pid]['key']]}
-    payload={'model':model,'messages':messages,'max_tokens':8192,'response_format':{'type':'json_object'}}
+    # Thinking models (Gemini) spend part of this budget on reasoning, so those providers get a larger one.
+    payload={'model':model,'messages':messages,'max_tokens':COMPAT[pid].get('max_out',8192),'response_format':{'type':'json_object'}}
     try: r=request_json(url,payload,headers,timeout=600)
     except ProviderError as e:
         if e.code!=400: raise
@@ -141,7 +142,7 @@ def _compat(pid,model,messages,consent):
     try:
         choice=r['choices'][0]; content=choice['message'].get('content') or ''; finish=choice.get('finish_reason')
     except (KeyError,IndexError,TypeError,AttributeError): raise ProviderError('Respuesta inesperada del proveedor.',0) from None
-    if finish=='length': raise VacoreError('Respuesta truncada. Reduce el alcance de la tarea.')
+    if finish=='length': raise VacoreError('Respuesta truncada: el modelo agotó su límite de salida (los modelos que razonan gastan parte en pensar). Pide menos cosas por vez o usa «Proceso completo», que divide el trabajo en pasos.')
     if finish=='content_filter': raise VacoreError('El proveedor bloqueó la respuesta.')
     u=r.get('usage') or {}
     return content,{'input_tokens':u.get('prompt_tokens'),'output_tokens':u.get('completion_tokens'),'cost_usd':None,'served_by':r.get('model') or model}

@@ -17,7 +17,7 @@ class ProviderError(VacoreError):
 COMPAT = {
     'groq':       {'label': 'Groq',       'base': 'https://api.groq.com/openai/v1',                          'key': 'GROQ_API_KEY',       'cls': 'free', 'strength': 2, 'cost': 1,
                    'note': 'Plan gratis con límites; al pasarte devuelve error 429.'},
-    'gemini':     {'label': 'Gemini',     'base': 'https://generativelanguage.googleapis.com/v1beta/openai', 'key': 'GEMINI_API_KEY',     'cls': 'free', 'strength': 2, 'cost': 1,
+    'gemini':     {'label': 'Gemini',     'base': 'https://generativelanguage.googleapis.com/v1beta/openai', 'key': 'GEMINI_API_KEY',     'cls': 'free', 'strength': 2, 'cost': 1, 'max_out': 32768,
                    'note': 'Plan gratis con límites: Google puede usar tus datos. Si tu proyecto tiene facturación, puede cobrar.'},
     'openrouter': {'label': 'OpenRouter', 'base': 'https://openrouter.ai/api/v1',                            'key': 'OPENROUTER_API_KEY', 'cls': 'free', 'strength': 2, 'cost': 1,
                    'note': 'Los modelos que terminan en :free son gratis; los demás cobran y exigen VACORE_ALLOW_PAID.'},
