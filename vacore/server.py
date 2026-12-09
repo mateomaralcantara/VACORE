@@ -141,8 +141,12 @@ class Handler(BaseHTTPRequestHandler):
         except Conflict as ex: self.send(409,{'error':str(ex)})
         except (VacoreError,ValueError,KeyError,TypeError,FileNotFoundError,PermissionError) as ex: self.send(400,{'error':str(ex)[:500]})
         except ConnectionError: pass  # Browser closed the tab or reloaded mid-response (WinError 10053/10054, EPIPE).
-        except Exception:
-            try: self.send(500,{'error':'Error interno. Revisa permisos y configuración local.'})
+        except Exception as ex:
+            # Only the exception type and code location are reported: never the message, which could carry content.
+            import traceback
+            fr=traceback.extract_tb(ex.__traceback__)[-1:]; where=f'{type(ex).__name__} en {os.path.basename(fr[0].filename)}:{fr[0].lineno}' if fr else type(ex).__name__
+            print('[vacore] error interno:',where,file=sys.stderr,flush=True)
+            try: self.send(500,{'error':f'Error interno ({where}). Revisa permisos y configuración local.'})
             except ConnectionError: pass
     def do_GET(self): self.handle_method('GET')
     def do_POST(self): self.handle_method('POST')
