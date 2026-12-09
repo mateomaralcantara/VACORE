@@ -242,4 +242,10 @@ class ApiTests(unittest.TestCase):
                 self.assertTrue(call('catalog')['agents']['skills'])
             finally: srv.shutdown(); srv.server_close(); t.join()
 
+class ProbeTests(unittest.TestCase):
+    def test_test_runner_neutralizes_blocking_dialogs(self):
+        from vacore.server import PREVIEW_PROBE
+        for needle in ('window.alert=', 'window.confirm=', 'window.prompt='): self.assertIn(needle, PREVIEW_PROBE)
+        self.assertIn('usa un mensaje dentro de la página', PREVIEW_PROBE)
+
 if __name__ == '__main__': unittest.main()
