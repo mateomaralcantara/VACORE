@@ -108,6 +108,7 @@ class Handler(BaseHTTPRequestHandler):
             if action=='pipelines' and method=='POST': return self.send(202,{'id':pl.start(pid,b)})
             if action=='practice' and method=='GET': return self.send(200,pr.overview(pid))
             if action=='practice' and method=='POST': return self.send(201,{'id':pr.generate(pid,b)})
+            if action=='course' and method=='GET': return self.send(200,pr.course(pid))
             if action=='memory' and method=='GET': return self.send(200,s.memory(pid))
             if action=='memory' and method=='POST': return self.send(201,{'id':s.add_memory(pid,b['note'])})
             if action=='check' and method=='POST':
@@ -116,6 +117,8 @@ class Handler(BaseHTTPRequestHandler):
             xid=parts[2]
             if len(parts)==3 and method=='GET': return self.send(200,pr.view(xid))
             if len(parts)==4 and parts[3]=='answer' and method=='POST': return self.send(200,pr.answer(xid,b))
+            if len(parts)==4 and parts[3]=='finish' and method=='POST': return self.send(200,pr.finish(xid))
+            if len(parts)==4 and parts[3]=='certificate' and method=='GET': return self.send(200,pr.certificate(xid,q.get('name',[''])[0]))
         if len(parts)>=3 and parts[:2]==['api','pipelines']:
             xid=parts[2]
             if len(parts)==3 and method=='GET': return self.send(200,pl.view(xid))

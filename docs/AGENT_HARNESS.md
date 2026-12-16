@@ -97,3 +97,10 @@ Pestaña **Práctica**: el modelo redacta preguntas de opción múltiple sobre e
 - La respuesta correcta y la explicación no salen del servidor hasta que el alumno contesta, y cada pregunta se responde una vez.
 - Progreso por concepto (intentos, aciertos, racha). Repaso espaciado: tras 0, 1, 2, 3 y 4+ aciertos seguidos el concepto vuelve a tocar en 0, 1, 3, 7 y 14 días; un fallo lo deja para ya. Los conceptos pendientes se piden primero y los dominados no se repiten.
 - API: `GET/POST /api/projects/<id>/practice`, `GET /api/practice/<id>`, `POST /api/practice/<id>/answer`.
+
+## Academia: ruta, examen y constancia
+
+- **Ruta de aprendizaje** (`GET /api/projects/<id>/course`): los conceptos de las lecciones del Tutor más los practicados, cada uno «sin empezar», «en progreso» o «dominado» (3 intentos o más y 80 % de dominio).
+- **Examen** (`kind: "exam"`, 10 preguntas del mismo rol «ejercicios»): hasta terminar no sale ni la respuesta ni la explicación; se pueden cambiar respuestas; `POST /api/practice/<id>/finish` exige todas contestadas, suma al progreso una sola vez y aprueba con 70 % o más.
+- **Constancia interna** (`GET /api/practice/<id>/certificate?name=`): solo para un examen aprobado; lleva nombre, proyecto, nota, fecha y un código `VACORE-<12 hex>`. Dice expresamente que no es un título ni tiene validez oficial. Se muestra en la propia página y se imprime o guarda como PDF desde el navegador.
+

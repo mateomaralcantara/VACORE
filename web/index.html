@@ -139,13 +139,15 @@
 
 <section id="practice" class="view">
   <div class="section-title"><div><h1>Práctica</h1><p class="muted">Preguntas hechas con el código real de tu proyecto. La corrección la hace VACORE, no el modelo, y repasa lo que fallas.</p></div>
-    <div class="toolbar tight"><button id="makePractice" class="primary">Crear ejercicios</button></div></div>
+    <div class="toolbar tight"><button id="makePractice" class="primary">Crear ejercicios</button><button id="makeExam" class="secondary">Crear examen (10 preguntas)</button></div></div>
   <div id="practiceStatus" class="muted" role="status" aria-live="polite"></div>
   <div class="practice-grid">
-    <div class="panel padded"><h2>Tu progreso</h2><div id="practiceProgress" class="empty">Selecciona un proyecto.</div></div>
+    <div class="panel padded"><h2>Ruta de aprendizaje</h2><p id="courseSummary" class="muted"></p><div id="practiceProgress" class="empty">Selecciona un proyecto.</div></div>
     <div class="panel padded"><h2 id="practiceTitle">Ejercicios</h2><div id="practiceSet" class="empty">Pulsa «Crear ejercicios» para empezar.</div><div id="practiceHistory" class="toolbar"></div></div>
   </div>
 </section>
+
+<dialog id="certDialog" aria-labelledby="certTitle"><div id="certBody"></div><div class="toolbar"><button id="certPrint" class="primary">Imprimir o guardar como PDF</button><button id="certClose" class="secondary">Cerrar</button></div></dialog>
 
 <section id="memory" class="view">
   <div class="section-title"><div><h1>Memoria del proyecto</h1><p class="muted">Notas que puedes incluir como contexto: decisiones, convenciones, errores resueltos.</p></div></div>

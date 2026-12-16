@@ -210,3 +210,10 @@ dialog .toolbar { padding: 14px 0 0; }
 .option{text-align:left;white-space:normal}
 .option.right{outline:2px solid #2e9d5b}.option.wrong{outline:2px solid #d14b4b}
 .explain{margin:10px 0 0}.explain.ok{color:#2e9d5b}.explain.bad{color:#d14b4b}
+.option.picked{outline:2px solid var(--accent,#4c8dff)}
+.concept .about{grid-column:1/-1;font-size:.85em}
+.pq.result{margin-bottom:16px}.pq.result.pass{border-color:#2e9d5b}.pq.result.fail{border-color:#d14b4b}
+.pq.result input{margin:8px 8px 0 0;min-width:220px}
+#certDialog{max-width:640px;border-radius:12px}
+.cert{text-align:center;padding:24px}.cert-name{font-size:1.8em;font-weight:700;margin:8px 0}.cert .small{font-size:.8em}
+@media print{body>*:not(#certDialog){display:none !important}#certDialog{position:static;border:2px solid #333;box-shadow:none;color:#000;background:#fff;max-width:none}#certDialog .toolbar{display:none}.cert .muted{color:#444}}

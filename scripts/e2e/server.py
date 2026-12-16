@@ -46,7 +46,7 @@ def pipeline_role(role, data):
     if role == 'ejercicios':
         snip = "document.getElementById('total').addEventListener('input', actualizar);"
         return {'exercises': [{'concept': 'eventos', 'file': 'app.js', 'question': f'¿Cuándo se ejecuta actualizar() en la pregunta {i}?', 'snippet': snip,
-                               'options': ['Cada vez que escribes en el campo total', 'Solo al cargar la página', 'Nunca'], 'answer': 0, 'explanation': 'El evento input se dispara con cada tecla.'} for i in range(3)]}
+                               'options': ['Cada vez que escribes en el campo total', 'Solo al cargar la página', 'Nunca'], 'answer': 0, 'explanation': 'El evento input se dispara con cada tecla.'} for i in range(3 if data.get('cantidad', 5) <= 5 else data['cantidad'])]}
     if role == 'producto':
         return {'title': 'Calculadora de propinas', 'summary': 'Calcula la propina y el total a pagar.', 'features': ['Campo de total', 'Campo de porcentaje'], 'assumptions': ['Moneda sin símbolo'],
                 'criteria': [{'text': 'Con total 80 y 15% la propina es 12.00', 'check': 'auto'}, {'text': 'Con total 80 y 15% el total a pagar es 92.00', 'check': 'auto'}, {'text': 'Se ve limpia y legible', 'check': 'manual'}]}

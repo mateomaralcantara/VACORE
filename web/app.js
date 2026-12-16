@@ -709,38 +709,52 @@ window.addEventListener('beforeunload', e => { if (state.dirty) { e.preventDefau
   } catch (e) { notice(e.message, true); }
 })();
 
-// ---------- practice (tutor exercises) ----------
+// ---------- practice, exams and learning path ----------
+const STATUS_CLASS = {'dominado': 'ok', 'en progreso': 'warn', 'sin empezar': 'muted'};
 async function loadPractice() {
   const prog = $('practiceProgress'); prog.replaceChildren();
-  if (!state.pid) { prog.className = 'empty'; prog.textContent = 'Selecciona un proyecto.'; return; }
-  const p = state.pid, o = await api(url('practice'));
+  if (!state.pid) { prog.className = 'empty'; prog.textContent = 'Selecciona un proyecto.'; $('courseSummary').textContent = ''; return; }
+  const p = state.pid, [o, c] = await Promise.all([api(url('practice')), api(url('course'))]);
   if (p !== state.pid) return;
-  prog.className = '';
-  if (!o.concepts.length) { prog.className = 'empty'; prog.textContent = 'Todavía no has respondido nada. Crea ejercicios y empieza.'; }
-  for (const c of o.concepts) {
-    const row = el('div', undefined, 'concept'), pct = Math.round(c.mastery * 100);
-    row.append(el('strong', c.concept), el('span', `${c.correct}/${c.attempts} · ${pct}%`, 'muted'));
-    const bar = el('div', undefined, 'bar'); const fill = el('div'); fill.style.width = pct + '%'; bar.append(fill); bar.setAttribute('role', 'img'); bar.setAttribute('aria-label', `Dominio de ${c.concept}: ${pct}%`);
-    row.append(bar); if (c.is_due) row.append(el('span', 'toca repasar', 'badge warn'));
+  prog.className = ''; $('courseSummary').textContent = c.modules.length ? `${c.mastered} de ${c.modules.length} conceptos dominados (3 intentos o más y 80 % de aciertos).` : '';
+  if (!c.modules.length) { prog.className = 'empty'; prog.textContent = 'Todavía no hay conceptos. Termina un proyecto con el proceso completo o crea ejercicios.'; }
+  for (const m of c.modules) {
+    const row = el('div', undefined, 'concept'), pct = Math.round(m.mastery * 100);
+    row.append(el('strong', m.concept), el('span', m.attempts ? `${pct}% · ${m.attempts} resp.` : '', 'muted'));
+    if (m.about) row.append(el('span', m.about, 'muted about'));
+    const bar = el('div', undefined, 'bar'); const fill = el('div'); fill.style.width = pct + '%'; bar.append(fill); bar.setAttribute('role', 'img'); bar.setAttribute('aria-label', `Dominio de ${m.concept}: ${pct}%`);
+    row.append(bar, el('span', m.status + (m.is_due ? ' · toca repasar' : ''), 'badge ' + (m.is_due ? 'warn' : STATUS_CLASS[m.status])));
     prog.append(row);
   }
   const h = $('practiceHistory'); h.replaceChildren();
-  for (const s of o.sets.slice(0, 6)) h.append(btn(`${s.created.slice(5, 16).replace('T', ' ')} · ${s.score}/${s.total}`, () => showPractice(s.id), 'secondary'));
-  if (!state.practiceId && o.sets[0]) await showPractice(o.sets[0].id);
+  for (const s of o.sets.slice(0, 5)) h.append(btn(`Práctica ${s.created.slice(5, 16).replace('T', ' ')} · ${s.score}/${s.total}`, () => showPractice(s.id), 'secondary'));
+  for (const x of c.exams.slice(0, 4)) h.append(btn(`Examen ${x.created.slice(5, 16).replace('T', ' ')}${x.finished ? ` · ${x.result.score}/${x.result.total}${x.result.passed ? ' ✔' : ''}` : ' · sin terminar'}`, () => showPractice(x.id), 'secondary'));
+  if (!state.practiceId && (o.sets[0] || c.exams[0])) await showPractice((o.sets[0] || c.exams[0]).id);
 }
 async function showPractice(id) {
   state.practiceId = id; const v = await api('practice/' + id), box = $('practiceSet'); box.replaceChildren(); box.className = '';
-  $('practiceTitle').textContent = `Ejercicios · ${v.score}/${v.total} correctas`;
+  const exam = v.kind === 'exam', open = exam && !v.finished;
+  $('practiceTitle').textContent = open ? `Examen · ${v.answered}/${v.total} respondidas` : `${exam ? 'Examen' : 'Ejercicios'} · ${v.score}/${v.total} correctas`;
+  if (exam && v.finished) {
+    const r = v.result, pct = Math.round(100 * r.score / r.total), card = el('div', undefined, 'pq result ' + (r.passed ? 'pass' : 'fail'));
+    card.append(el('p', `${r.passed ? 'Aprobado' : 'No aprobado'}: ${r.score} de ${r.total} (${pct} %). Se aprueba con 70 % o más.`, 'q-text'));
+    if (r.passed) {
+      const name = el('input'); name.id = 'certName'; name.placeholder = 'Tu nombre para la constancia'; name.maxLength = 60; name.setAttribute('aria-label', 'Tu nombre');
+      card.append(name, btn('Ver constancia', async () => showCertificate(id, name.value), 'primary'));
+    }
+    box.append(card);
+  }
   for (const e of v.exercises) {
     const card = el('div', undefined, 'pq'); card.append(el('p', `${e.id}. ${e.question}`, 'q-text'), el('span', e.concept, 'badge'));
     if (e.snippet) { const pre = el('pre'); pre.append(el('code', e.snippet)); card.append(pre); }
-    const opts = el('div', undefined, 'options'), done = e.chosen !== undefined;
+    const opts = el('div', undefined, 'options'), done = e.chosen !== undefined && !open;
     e.options.forEach((text, i) => {
       const b = el('button', text, 'secondary option'); b.disabled = done;
+      if (open && e.chosen === i) b.classList.add('picked');
       if (done) { if (i === e.answer) b.classList.add('right'); else if (i === e.chosen) b.classList.add('wrong'); }
       b.onclick = safe(async () => {
         const r = await api(`practice/${id}/answer`, {exercise: e.id, choice: i});
-        await showPractice(id); await loadPractice(); notice(r.correct ? '¡Correcto!' : 'No era esa. Lee la explicación.', !r.correct);
+        await showPractice(id); if (!exam) { await loadPractice(); notice(r.correct ? '¡Correcto!' : 'No era esa. Lee la explicación.', !r.correct); }
       });
       opts.append(b);
     });
@@ -748,8 +762,20 @@ async function showPractice(id) {
     if (done) card.append(el('p', (e.correct ? '✔ ' : '✘ ') + e.explanation, e.correct ? 'explain ok' : 'explain bad'));
     box.append(card);
   }
+  if (open) { const fin = btn('Terminar examen', async () => {
+      if (!confirm('Al terminar verás tu nota y ya no podrás cambiar respuestas. ¿Terminar?')) return;
+      await api(`practice/${id}/finish`, {}); await showPractice(id); await loadPractice(); }, 'primary'); fin.disabled = v.answered < v.total; box.append(fin); }
 }
-$('makePractice').onclick = safe(async () => {
+async function showCertificate(id, name) {
+  const c = await api(`practice/${id}/certificate?name=${encodeURIComponent(name)}`), b = $('certBody'); b.replaceChildren(); b.className = 'cert';
+  const h = el('h2', 'Constancia de práctica'); h.id = 'certTitle';
+  b.append(h, el('p', 'VACORE certifica que', 'muted'), el('p', c.name, 'cert-name'), el('p', `resolvió el examen del proyecto «${c.project}» con ${c.score} de ${c.total} (${c.percent} %).`),
+    el('p', 'Conceptos: ' + c.concepts.join(', ') + '.'), el('p', `Fecha: ${c.date} · Código: ${c.code}`, 'muted'), el('p', c.notice, 'muted small'));
+  $('certDialog').showModal();
+}
+$('certClose').onclick = () => $('certDialog').close();
+$('certPrint').onclick = () => window.print();
+async function makeSet(kind) {
   requireProject();
   const provider = $('provider').value, model = $('model').value, consent = $('consent').checked;
   if (provider !== 'auto' && !model) throw Error('Selecciona un modelo en la pestaña Estudio (pulsa ↻ para detectarlos).');
@@ -758,8 +784,10 @@ $('makePractice').onclick = safe(async () => {
     if (!consent) throw Error('Marca la casilla de autorización en Estudio para enviar el código a la nube.');
     if (!confirm('Se enviará el código del proyecto al proveedor elegido para crear las preguntas. ¿Continuar?')) return;
   }
-  const body = {provider, model, consent, count: 5}; if (provider === 'auto') { body.auto_providers = allow; body.priority = $('priority').value; }
-  const b = $('makePractice'); b.disabled = true; $('practiceStatus').textContent = 'Creando ejercicios con tu código…';
-  try { const r = await api(url('practice'), body); state.practiceId = r.id; await loadPractice(); await showPractice(r.id); notice('Ejercicios listos.'); }
-  finally { b.disabled = false; $('practiceStatus').textContent = ''; }
-});
+  const body = {provider, model, consent, kind, count: kind === 'exam' ? 10 : 5}; if (provider === 'auto') { body.auto_providers = allow; body.priority = $('priority').value; }
+  const bs = [$('makePractice'), $('makeExam')]; bs.forEach(b => b.disabled = true); $('practiceStatus').textContent = kind === 'exam' ? 'Creando el examen con tu código…' : 'Creando ejercicios con tu código…';
+  try { const r = await api(url('practice'), body); state.practiceId = r.id; await loadPractice(); await showPractice(r.id); notice(kind === 'exam' ? 'Examen listo.' : 'Ejercicios listos.'); }
+  finally { bs.forEach(b => b.disabled = false); $('practiceStatus').textContent = ''; }
+}
+$('makePractice').onclick = safe(() => makeSet('practice'));
+$('makeExam').onclick = safe(() => makeSet('exam'));

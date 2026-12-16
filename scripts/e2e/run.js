@@ -159,9 +159,37 @@ require('fs').mkdirSync(out, { recursive: true });
   await page.waitForSelector('#practiceSet .explain');
   await page.waitForFunction(() => document.querySelector('#practiceProgress .concept'));
   const concept = await page.textContent('#practiceProgress .concept');
-  if (!/eventos/.test(concept) || !/1\/1|0\/1/.test(concept)) throw Error('progress not shown: ' + concept);
+  if (!/eventos/.test(concept) || !/1 resp/.test(concept)) throw Error('progress not shown: ' + concept);
   await page.screenshot({ path: out + '/7-practica.png' });
   step('Practice: exercises from real code, graded, explanation after answering, progress by concept');
+  // Academy: exam shows nothing until finished, then grade + internal certificate.
+  await page.click('#makeExam');
+  await page.waitForFunction(() => /^Examen/.test(document.querySelector('#practiceTitle').textContent) && document.querySelectorAll('#practiceSet .pq').length === 10);
+  if ((await page.$$('#practiceSet .pq')).length !== 10) throw Error('expected 10 exam questions');
+  await page.click('#practiceSet .pq:first-child .option >> text=Cada vez que escribes');
+  await page.waitForFunction(() => /respondidas/.test(document.querySelector('#practiceTitle').textContent));
+  if (await page.$('#practiceSet .explain')) throw Error('an exam must not reveal explanations before finishing');
+  if (!(await page.$eval('#practiceSet > button', b => b.disabled))) throw Error('finish must be disabled until every question is answered');
+  for (let i = 2; i <= 10; i++) {
+    await page.click(`#practiceSet .pq:nth-child(${i}) .option >> text=Cada vez que escribes`);
+    await page.waitForFunction(n => document.querySelectorAll('#practiceSet .option.picked').length >= n, i);
+  }
+  await page.click('#practiceSet > button');
+  await page.waitForSelector('#practiceSet .result');
+  const verdict = await page.textContent('#practiceSet .result');
+  if (!/(Aprobado|No aprobado)/.test(verdict)) throw Error('no verdict: ' + verdict);
+  if ((await page.$$('#practiceSet .explain')).length !== 10) throw Error('explanations should appear after finishing');
+  if (/^Aprobado/.test(verdict.trim())) {
+    await page.fill('#certName', 'Ana Prueba');
+    await page.click('#practiceSet .result .primary');
+    await page.waitForSelector('#certDialog[open]');
+    const cert = await page.textContent('#certBody');
+    if (!/Ana Prueba/.test(cert) || !/VACORE-[0-9A-F]{12}/i.test(cert) || !/No es un título/.test(cert)) throw Error('certificate incomplete: ' + cert);
+    await page.screenshot({ path: out + '/8-constancia.png' });
+    await page.click('#certClose');
+  }
+  await page.waitForFunction(() => document.querySelector('#courseSummary').textContent.includes('conceptos'));
+  step('Academy: exam hides answers until finished, graded by code, internal certificate, learning path');
   await page.click('.tab[data-view="studio"]');
 
   if (pageErrors.length) throw Error('Studio page errors: ' + pageErrors.join(' | '));

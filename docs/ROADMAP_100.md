@@ -7,7 +7,7 @@ Los puntos de `FEATURE_MATRIX.md` (sección 9) se asignan solo a lo verificado. 
 | Rendimiento y estabilidad | 2 / 5 | CI en cada push (listo), medición de tiempos por etapa, banco con modelos reales | 1 |
 | Control de costos | 4 / 5 | Precios por modelo configurables por el usuario y tope en dinero | 1 |
 | Tutor inteligente | 7 / 15 | Hecho: ejercicios de opción múltiple con el código real, corrección por código, progreso y repaso. Falta: ejercicios de escribir/arreglar código con prueba automática, pistas, modelo del alumno | 2 |
-| Academia y evaluación | 0 / 10 | Cursos hechos de los proyectos, progreso, exámenes, certificado interno | 2 |
+| Academia y evaluación | 3 / 10 | Hecho: ruta de aprendizaje, examen, constancia interna. Falta: cursos de autor, preguntas de escribir código, verificación con modelos reales | 2 |
 | Ingeniería autónoma | 5 / 15 | Fase E: backend y Python en sandbox, Probador de APIs, más tipos de proyecto | 3 |
 | Arquitectura multiagente | 3 / 10 | Pasos en paralelo, memoria por agente, medición de calidad por rol | 3 |
 | IDE y experiencia | 4 / 10 | Editor con resaltado, terminal aislada, Git por proyecto | 4 |
