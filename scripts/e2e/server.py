@@ -43,6 +43,10 @@ def pipeline_role(role, data):
     PIPE_CALLS.append(role)
     lesson = {'summary': 'La app calcula la propina y el total al escribir.', 'steps': [{'path': 'app.js', 'what': 'Calcula con los valores de los campos.', 'why': 'Así el resultado se actualiza solo.'}],
               'concepts': [{'name': 'Evento input', 'explanation': 'Se dispara cada vez que escribes en un campo.'}], 'check_question': '¿Qué pasa si el porcentaje es 0?'}
+    if role == 'ejercicios':
+        snip = "document.getElementById('total').addEventListener('input', actualizar);"
+        return {'exercises': [{'concept': 'eventos', 'file': 'app.js', 'question': f'¿Cuándo se ejecuta actualizar() en la pregunta {i}?', 'snippet': snip,
+                               'options': ['Cada vez que escribes en el campo total', 'Solo al cargar la página', 'Nunca'], 'answer': 0, 'explanation': 'El evento input se dispara con cada tecla.'} for i in range(3)]}
     if role == 'producto':
         return {'title': 'Calculadora de propinas', 'summary': 'Calcula la propina y el total a pagar.', 'features': ['Campo de total', 'Campo de porcentaje'], 'assumptions': ['Moneda sin símbolo'],
                 'criteria': [{'text': 'Con total 80 y 15% la propina es 12.00', 'check': 'auto'}, {'text': 'Con total 80 y 15% el total a pagar es 92.00', 'check': 'auto'}, {'text': 'Se ve limpia y legible', 'check': 'manual'}]}
@@ -100,5 +104,7 @@ srv_mod.models = lambda: MODELS
 server = srv_mod.Server(port, Store(work / 'state.sqlite3'))
 server.engine = Engine(server.store, fake, lambda: MODELS)
 server.pipeline = Pipeline(server.engine)
+from vacore.practice import Practice
+server.practice = Practice(server.engine)
 print('ready', flush=True)
 server.serve_forever()

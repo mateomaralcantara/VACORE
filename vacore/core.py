@@ -134,6 +134,8 @@ class Store:
             CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY AUTOINCREMENT,run_id TEXT NOT NULL REFERENCES runs(id),kind TEXT NOT NULL,message TEXT NOT NULL,created TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS changes(id TEXT PRIMARY KEY,run_id TEXT NOT NULL REFERENCES runs(id),path TEXT NOT NULL,before TEXT,before_hash TEXT,after TEXT NOT NULL,after_hash TEXT NOT NULL,state TEXT NOT NULL,UNIQUE(run_id,path));
             CREATE TABLE IF NOT EXISTS pipelines(id TEXT PRIMARY KEY,project_id TEXT NOT NULL REFERENCES projects(id),status TEXT NOT NULL,data TEXT NOT NULL,created TEXT NOT NULL,updated TEXT NOT NULL,cancel INTEGER NOT NULL DEFAULT 0);
+            CREATE TABLE IF NOT EXISTS practice_sets(id TEXT PRIMARY KEY,project_id TEXT NOT NULL REFERENCES projects(id),data TEXT NOT NULL,created TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS practice_progress(project_id TEXT NOT NULL REFERENCES projects(id),concept TEXT NOT NULL,attempts INTEGER NOT NULL DEFAULT 0,correct INTEGER NOT NULL DEFAULT 0,streak INTEGER NOT NULL DEFAULT 0,due TEXT NOT NULL,updated TEXT NOT NULL,PRIMARY KEY(project_id,concept));
             CREATE TABLE IF NOT EXISTS memory(id TEXT PRIMARY KEY,project_id TEXT NOT NULL REFERENCES projects(id),note TEXT NOT NULL,source TEXT NOT NULL,created TEXT NOT NULL);
             ''')
             c.execute("UPDATE runs SET status='interrupted',updated=? WHERE status IN ('queued','running')",(now(),))
@@ -244,6 +246,23 @@ class Store:
         r=self.one('SELECT * FROM pipelines WHERE id=?',(id,)); d=json.loads(r['data']); d['created']=r['created']; d['updated']=r['updated']; return d
     def save_pipeline(self,id,data):
         with self.db() as c: c.execute('UPDATE pipelines SET status=?,data=?,updated=? WHERE id=?',(data['status'],js(data),now(),id))
+    # ---- practice (tutor exercises and what the student has mastered)
+    def create_practice(self,pid,data):
+        self.project(pid); id=uid(); data={**data,'id':id,'project_id':pid}
+        with self.db() as c: c.execute('INSERT INTO practice_sets(id,project_id,data,created) VALUES(?,?,?,?)',(id,pid,js(data),now()))
+        return id
+    def practice(self,id):
+        r=self.one('SELECT * FROM practice_sets WHERE id=?',(id,)); d=json.loads(r['data']); d['created']=r['created']; return d
+    def save_practice(self,id,data):
+        with self.db() as c: c.execute('UPDATE practice_sets SET data=? WHERE id=?',(js(data),id))
+    def practices(self,pid): return [json.loads(r['data'])|{'created':r['created']} for r in self.rows('SELECT data,created FROM practice_sets WHERE project_id=? ORDER BY created DESC,rowid DESC LIMIT 20',(pid,))]
+    def progress(self,pid): return self.rows('SELECT concept,attempts,correct,streak,due,updated FROM practice_progress WHERE project_id=? ORDER BY concept',(pid,))
+    def record_answer(self,pid,concept,ok,due):
+        with self.db() as c:
+            r=c.execute('SELECT attempts,correct,streak FROM practice_progress WHERE project_id=? AND concept=?',(pid,concept)).fetchone()
+            a,k,st=(r['attempts'],r['correct'],r['streak']) if r else (0,0,0); a+=1; k+=1 if ok else 0; st=st+1 if ok else 0
+            c.execute('INSERT INTO practice_progress(project_id,concept,attempts,correct,streak,due,updated) VALUES(?,?,?,?,?,?,?) ON CONFLICT(project_id,concept) DO UPDATE SET attempts=?,correct=?,streak=?,due=?,updated=?',(pid,concept,a,k,st,due(st) if ok else due(0),now(),a,k,st,due(st) if ok else due(0),now()))
+            return {'concept':concept,'attempts':a,'correct':k,'streak':st}
     def pipelines(self,pid): return self.rows('SELECT id,status,created,updated FROM pipelines WHERE project_id=? ORDER BY created DESC,rowid DESC LIMIT 30',(pid,))
     def cancel_pipeline(self,id):
         with self.db() as c: c.execute('UPDATE pipelines SET cancel=1,updated=? WHERE id=?',(now(),id))

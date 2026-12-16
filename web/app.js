@@ -41,6 +41,7 @@ function setView(name) {
   document.querySelectorAll('.view').forEach(x => x.classList.toggle('active', x.id === name));
   document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x.dataset.view === name));
   if (name === 'memory') safe(loadMemory)();
+  if (name === 'practice') safe(loadPractice)();
   if (name === 'history') safe(loadHistory)();
 }
 document.querySelectorAll('.tab').forEach(b => b.onclick = () => setView(b.dataset.view));
@@ -70,7 +71,7 @@ async function restoreLastRun() {
 }
 async function selectProject(id) {
   if (!confirmDiscard()) { $('project').value = state.pid; return; }
-  Object.assign(state, {pid: id, runId: null, run: null, change: null, file: null, dirty: false});
+  Object.assign(state, {pid: id, runId: null, run: null, change: null, file: null, dirty: false, practiceId: null});
   clearTimeout(state.poll); clearTimeout(state.pipePoll); state.picked.clear(); Object.assign(state, {pipeId: null, pipeline: null, verifying: false, pipeRuns: 0, shownLesson: null}); renderPipeline();
   $('project').value = id;
   $('root').textContent = state.projects.find(x => x.id === id)?.root || '';
@@ -707,3 +708,58 @@ window.addEventListener('beforeunload', e => { if (state.dirty) { e.preventDefau
     updateRunLabel();
   } catch (e) { notice(e.message, true); }
 })();
+
+// ---------- practice (tutor exercises) ----------
+async function loadPractice() {
+  const prog = $('practiceProgress'); prog.replaceChildren();
+  if (!state.pid) { prog.className = 'empty'; prog.textContent = 'Selecciona un proyecto.'; return; }
+  const p = state.pid, o = await api(url('practice'));
+  if (p !== state.pid) return;
+  prog.className = '';
+  if (!o.concepts.length) { prog.className = 'empty'; prog.textContent = 'Todavía no has respondido nada. Crea ejercicios y empieza.'; }
+  for (const c of o.concepts) {
+    const row = el('div', undefined, 'concept'), pct = Math.round(c.mastery * 100);
+    row.append(el('strong', c.concept), el('span', `${c.correct}/${c.attempts} · ${pct}%`, 'muted'));
+    const bar = el('div', undefined, 'bar'); const fill = el('div'); fill.style.width = pct + '%'; bar.append(fill); bar.setAttribute('role', 'img'); bar.setAttribute('aria-label', `Dominio de ${c.concept}: ${pct}%`);
+    row.append(bar); if (c.is_due) row.append(el('span', 'toca repasar', 'badge warn'));
+    prog.append(row);
+  }
+  const h = $('practiceHistory'); h.replaceChildren();
+  for (const s of o.sets.slice(0, 6)) h.append(btn(`${s.created.slice(5, 16).replace('T', ' ')} · ${s.score}/${s.total}`, () => showPractice(s.id), 'secondary'));
+  if (!state.practiceId && o.sets[0]) await showPractice(o.sets[0].id);
+}
+async function showPractice(id) {
+  state.practiceId = id; const v = await api('practice/' + id), box = $('practiceSet'); box.replaceChildren(); box.className = '';
+  $('practiceTitle').textContent = `Ejercicios · ${v.score}/${v.total} correctas`;
+  for (const e of v.exercises) {
+    const card = el('div', undefined, 'pq'); card.append(el('p', `${e.id}. ${e.question}`, 'q-text'), el('span', e.concept, 'badge'));
+    if (e.snippet) { const pre = el('pre'); pre.append(el('code', e.snippet)); card.append(pre); }
+    const opts = el('div', undefined, 'options'), done = e.chosen !== undefined;
+    e.options.forEach((text, i) => {
+      const b = el('button', text, 'secondary option'); b.disabled = done;
+      if (done) { if (i === e.answer) b.classList.add('right'); else if (i === e.chosen) b.classList.add('wrong'); }
+      b.onclick = safe(async () => {
+        const r = await api(`practice/${id}/answer`, {exercise: e.id, choice: i});
+        await showPractice(id); await loadPractice(); notice(r.correct ? '¡Correcto!' : 'No era esa. Lee la explicación.', !r.correct);
+      });
+      opts.append(b);
+    });
+    card.append(opts);
+    if (done) card.append(el('p', (e.correct ? '✔ ' : '✘ ') + e.explanation, e.correct ? 'explain ok' : 'explain bad'));
+    box.append(card);
+  }
+}
+$('makePractice').onclick = safe(async () => {
+  requireProject();
+  const provider = $('provider').value, model = $('model').value, consent = $('consent').checked;
+  if (provider !== 'auto' && !model) throw Error('Selecciona un modelo en la pestaña Estudio (pulsa ↻ para detectarlos).');
+  const allow = provider === 'auto' ? [...state.allow] : [];
+  if (isRemote(provider) || allow.length) {
+    if (!consent) throw Error('Marca la casilla de autorización en Estudio para enviar el código a la nube.');
+    if (!confirm('Se enviará el código del proyecto al proveedor elegido para crear las preguntas. ¿Continuar?')) return;
+  }
+  const body = {provider, model, consent, count: 5}; if (provider === 'auto') { body.auto_providers = allow; body.priority = $('priority').value; }
+  const b = $('makePractice'); b.disabled = true; $('practiceStatus').textContent = 'Creando ejercicios con tu código…';
+  try { const r = await api(url('practice'), body); state.practiceId = r.id; await loadPractice(); await showPractice(r.id); notice('Ejercicios listos.'); }
+  finally { b.disabled = false; $('practiceStatus').textContent = ''; }
+});

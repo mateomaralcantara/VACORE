@@ -147,6 +147,23 @@ require('fs').mkdirSync(out, { recursive: true });
   await page.waitForTimeout(800);
   if (!(await page.isHidden('#pipe'))) throw Error('finished process should not reappear as active');
 
+  // Practice: exercises made from the project's real code, graded by code.
+  await page.selectOption('#provider', 'ollama'); await page.waitForTimeout(300);
+  await page.click('.tab[data-view="practice"]');
+  await page.click('#makePractice');
+  await page.waitForSelector('#practiceSet .pq');
+  if ((await page.$$('#practiceSet .pq')).length !== 3) throw Error('expected 3 exercises');
+  if ((await page.$$eval('#practiceSet .option', xs => xs.every(x => !x.disabled))) !== true) throw Error('options should be enabled before answering');
+  if ((await page.textContent('#practiceSet')).includes('El evento input se dispara')) throw Error('the explanation must stay hidden until the student answers');
+  await page.click('#practiceSet .pq:first-child .option >> nth=0');
+  await page.waitForSelector('#practiceSet .explain');
+  await page.waitForFunction(() => document.querySelector('#practiceProgress .concept'));
+  const concept = await page.textContent('#practiceProgress .concept');
+  if (!/eventos/.test(concept) || !/1\/1|0\/1/.test(concept)) throw Error('progress not shown: ' + concept);
+  await page.screenshot({ path: out + '/7-practica.png' });
+  step('Practice: exercises from real code, graded, explanation after answering, progress by concept');
+  await page.click('.tab[data-view="studio"]');
+
   if (pageErrors.length) throw Error('Studio page errors: ' + pageErrors.join(' | '));
   step('No errors in the studio page itself');
 

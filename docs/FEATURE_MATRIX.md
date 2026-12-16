@@ -131,7 +131,7 @@ Ninguna fila está marcada como implementada sin evidencia. La columna "Evidenci
 
 ## 9. Puntuación según la sección 26
 
-Puntuación de **0 a 100**, asignada solo a lo verificado. En 0.1.0 era 16; en 0.2.0, 23; en 0.3.0, 26; en 0.4.0, 34.
+Puntuación de **0 a 100**, asignada solo a lo verificado. En 0.1.0 era 16; en 0.2.0, 23; en 0.3.0, 26; en 0.4.0, 37.
 
 | Área | Máximo | Asignado | Motivo |
 |---|---|---|---|
@@ -139,13 +139,13 @@ Puntuación de **0 a 100**, asignada solo a lo verificado. En 0.1.0 era 16; en 0
 | Inteligencia artificial multimodelo | 10 | 5 | Ollama, OpenAI, Claude y seis proveedores más con router y respaldo; todos los remotos sin probar con claves reales (antes 3) |
 | Ingeniería autónoma | 15 | 5 | Proceso por etapas con verificación en el navegador, Corrector y reversión del pulido; solo apps web y solo con modelo simulado (antes 2) |
 | Arquitectura multiagente | 10 | 3 | Ocho roles con contratos y puertas, de uno en uno; sin paralelismo, memoria por agente ni medición de calidad (antes 0) |
-| Tutor inteligente | 15 | 4 | Lección estructurada, tres niveles, explicar selección, pregunta de comprobación; sin seguimiento del alumno (antes 1) |
+| Tutor inteligente | 15 | 7 | Lección estructurada, tres niveles, explicar selección, ejercicios hechos con el código real (corrección por código, progreso por concepto y repaso espaciado); sin modelo del alumno más allá de aciertos por concepto, sin ejercicios de escribir código (antes 4) |
 | Academia y evaluación | 10 | 0 | No existe |
 | Seguridad | 10 | 6 | Lo anterior más vista previa aislada sin red y clave separada, con pruebas (antes 5) |
 | Control de costos | 5 | 4 | Bloqueo de pago, lista permitida por ejecución, conteo de tokens, tope de llamadas y de tokens por proceso (antes 1) |
 | Integraciones | 5 | 0 | No existen |
 | Operación local y cloud | 5 | 1 | Solo local |
 | Rendimiento y estabilidad | 5 | 2 | Pruebas unitarias y recorrido completo en navegador; sin medición de rendimiento (antes 1) |
-| **Total** | **100** | **34** | |
+| **Total** | **100** | **37** | |
 
 La puntuación es subjetiva en parte, pero cada cifra tiene su motivo en la tabla anterior. Ninguna subida se basa en pruebas con un modelo real ni con claves reales.

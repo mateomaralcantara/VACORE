@@ -7,7 +7,7 @@ import os, re
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-ROLES = ('producto', 'arquitecto', 'constructor', 'probador', 'revisor', 'corrector', 'pulido', 'docs')
+ROLES = ('producto', 'arquitecto', 'constructor', 'probador', 'revisor', 'corrector', 'pulido', 'docs', 'ejercicios')
 MAX_SKILL_BYTES = 6000      # one skill file
 MAX_SKILLS_BYTES = 9000     # all skills in one prompt
 MAX_USER_SKILLS = 20

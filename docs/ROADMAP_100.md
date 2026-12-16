@@ -1,12 +1,12 @@
 # Camino a 100 puntos
 
-Los puntos de `FEATURE_MATRIX.md` (sección 9) se asignan solo a lo verificado. Hoy: **34 de 100**. Faltan 66; este es el orden que propongo, por puntos ganados por esfuerzo y por riesgo.
+Los puntos de `FEATURE_MATRIX.md` (sección 9) se asignan solo a lo verificado. Hoy: **37 de 100**. Faltan 63; este es el orden que propongo, por puntos ganados por esfuerzo y por riesgo.
 
 | Área | Hoy / Máx | Qué suma puntos | Prioridad |
 |---|---|---|---|
 | Rendimiento y estabilidad | 2 / 5 | CI en cada push (listo), medición de tiempos por etapa, banco con modelos reales | 1 |
 | Control de costos | 4 / 5 | Precios por modelo configurables por el usuario y tope en dinero | 1 |
-| Tutor inteligente | 4 / 15 | Ejercicios generados del código real, seguimiento del alumno, repaso espaciado | 2 |
+| Tutor inteligente | 7 / 15 | Hecho: ejercicios de opción múltiple con el código real, corrección por código, progreso y repaso. Falta: ejercicios de escribir/arreglar código con prueba automática, pistas, modelo del alumno | 2 |
 | Academia y evaluación | 0 / 10 | Cursos hechos de los proyectos, progreso, exámenes, certificado interno | 2 |
 | Ingeniería autónoma | 5 / 15 | Fase E: backend y Python en sandbox, Probador de APIs, más tipos de proyecto | 3 |
 | Arquitectura multiagente | 3 / 10 | Pasos en paralelo, memoria por agente, medición de calidad por rol | 3 |

@@ -15,6 +15,7 @@
   <nav>
     <button class="tab active" data-view="studio">Estudio</button>
     <button class="tab" data-view="history">Historial</button>
+    <button class="tab" data-view="practice">Práctica</button>
     <button class="tab" data-view="memory">Memoria</button>
     <button class="tab" data-view="settings">Configuración</button>
   </nav>
@@ -134,6 +135,16 @@
 <section id="history" class="view">
   <div class="section-title"><div><h1>Historial de ejecuciones</h1><p class="muted">Encargos, estados, respuestas y cambios conservados.</p></div><button id="refreshHistory" class="secondary">Actualizar</button></div>
   <div id="historyList" class="panel padded empty">Selecciona un proyecto.</div>
+</section>
+
+<section id="practice" class="view">
+  <div class="section-title"><div><h1>Práctica</h1><p class="muted">Preguntas hechas con el código real de tu proyecto. La corrección la hace VACORE, no el modelo, y repasa lo que fallas.</p></div>
+    <div class="toolbar tight"><button id="makePractice" class="primary">Crear ejercicios</button></div></div>
+  <div id="practiceStatus" class="muted" role="status" aria-live="polite"></div>
+  <div class="practice-grid">
+    <div class="panel padded"><h2>Tu progreso</h2><div id="practiceProgress" class="empty">Selecciona un proyecto.</div></div>
+    <div class="panel padded"><h2 id="practiceTitle">Ejercicios</h2><div id="practiceSet" class="empty">Pulsa «Crear ejercicios» para empezar.</div><div id="practiceHistory" class="toolbar"></div></div>
+  </div>
 </section>
 
 <section id="memory" class="view">

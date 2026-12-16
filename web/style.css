@@ -196,3 +196,17 @@ dialog .toolbar { padding: 14px 0 0; }
 .pipe textarea { margin: 6px 0; }
 .pipe details { margin-top: 6px; }
 .pipe pre { max-height: 180px; overflow: auto; font-size: 11px; white-space: pre-wrap; }
+
+/* practice */
+.practice-grid{display:grid;grid-template-columns:minmax(220px,1fr) 2fr;gap:16px;align-items:start}
+@media(max-width:800px){.practice-grid{grid-template-columns:1fr}}
+.concept{display:grid;grid-template-columns:1fr auto;gap:4px 8px;margin-bottom:12px}
+.concept .bar{grid-column:1/-1;height:8px;border-radius:4px;background:var(--line,#2a3140);overflow:hidden}
+.concept .bar>div{height:100%;background:var(--accent,#4c8dff)}
+.pq{border:1px solid var(--line,#2a3140);border-radius:10px;padding:12px;margin-bottom:14px}
+.q-text{margin:0 0 8px;font-weight:600}
+.pq pre{overflow:auto;padding:8px;border-radius:6px;background:rgba(127,127,127,.12);margin:8px 0}
+.options{display:grid;gap:6px;margin-top:8px}
+.option{text-align:left;white-space:normal}
+.option.right{outline:2px solid #2e9d5b}.option.wrong{outline:2px solid #d14b4b}
+.explain{margin:10px 0 0}.explain.ok{color:#2e9d5b}.explain.bad{color:#d14b4b}

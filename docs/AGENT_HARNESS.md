@@ -87,3 +87,13 @@ Ahora:
 La mayoría de los fallos vistos con un modelo real eran de las **pruebas**, no de la app. Dos defensas deterministas:
 - **Selectores inexistentes.** Una prueba que usa un `#id` o `.clase` que no aparece en ningún archivo del proyecto se descarta antes de ejecutarla (el registro lo anota). Solo puede fallar por una razón equivocada.
 - **Mismas pruebas, mismo fallo.** Si tras una ronda del Corrector que sí cambió código vuelven exactamente los mismos fallos, VACORE sospecha de las pruebas: las regenera (máximo 2 veces) pasando al Probador `pruebas_sospechosas`, sin gastar otra llamada del Corrector.
+
+
+## Práctica del tutor (rol «ejercicios»)
+
+Pestaña **Práctica**: el modelo redacta preguntas de opción múltiple sobre el código real del proyecto; el código decide lo demás.
+- Validación: 3-4 opciones distintas, una correcta, y el fragmento de código citado debe existir en los archivos del proyecto (comparado sin espacios). Una pregunta sobre código inventado se descarta; con menos de 3 válidas la generación falla y no se guarda nada.
+- El orden de las opciones lo baraja el código, así que un modelo que siempre pone la correcta primero no se explota.
+- La respuesta correcta y la explicación no salen del servidor hasta que el alumno contesta, y cada pregunta se responde una vez.
+- Progreso por concepto (intentos, aciertos, racha). Repaso espaciado: tras 0, 1, 2, 3 y 4+ aciertos seguidos el concepto vuelve a tocar en 0, 1, 3, 7 y 14 días; un fallo lo deja para ya. Los conceptos pendientes se piden primero y los dominados no se repiten.
+- API: `GET/POST /api/projects/<id>/practice`, `GET /api/practice/<id>`, `POST /api/practice/<id>/answer`.
