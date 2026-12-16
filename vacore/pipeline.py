@@ -18,6 +18,7 @@ STAGE_LABEL = {'brief': 'Especificación', 'plan': 'Arquitectura', 'build': 'Con
 AUTONOMY = {'pasos': {'spec', 'plan', 'step', 'review', 'fix', 'polish'}, 'puntos': {'spec', 'plan'}, 'auto': set()}
 ROLE_TIER = {'producto': 2, 'arquitecto': 3, 'constructor': 2, 'probador': 2, 'revisor': 3, 'corrector': 2, 'pulido': 2, 'docs': 1}
 DEFAULT_CALLS, MAX_CALLS = 40, 150
+DEFAULT_TOKENS, MAX_TOKENS = 600_000, 3_000_000   # input + output tokens across the whole process (when the provider reports them)
 DEFAULT_ROUNDS, MAX_ROUNDS = 3, 10
 CONTEXT_BYTES = 110_000   # what a model stage may read; a 60-90 KB app.js must fit (earlier 40 KB hid it from the Corrector)
 STATIC_BYTES = 600_000    # local checks cost nothing, so they always see every project file
@@ -63,7 +64,7 @@ class Pipeline:
         self.s.project(pid)
         pl = {'status': 'running', 'stage': 'brief', 'waiting_for': None, 'wait_msg': '',
               'request': {'objective': goal, 'autonomy': autonomy, 'verify': verify, 'provider': provider, 'model': model, 'consent': body.get('consent') is True,
-                          'auto_providers': auto, 'priority': priority, 'tutor_level': level, 'max_calls': calls, 'max_fix_rounds': rounds, 'polish': body.get('polish', True) is not False},
+                          'auto_providers': auto, 'priority': priority, 'tutor_level': level, 'max_calls': calls, 'max_tokens': self._int(body.get('max_tokens'), DEFAULT_TOKENS, 50_000, MAX_TOKENS), 'max_fix_rounds': rounds, 'polish': body.get('polish', True) is not False},
               'spec': None, 'plan': None, 'criteria': [], 'step_index': 0, 'tests': None, 'tests_regen': 0, 'verify': None, 'static': [], 'apply_failures': [], 'fix_probe': None, 'last_fix_sig': None, 'suspect_tests': None,
               'findings': [], 'fix_round': 0, 'fix_source': None, 'review_round': 0, 'reviewed_hash': None, 'code_hash': None, 'history': [],
               'polish': {'done': False, 'pending': False, 'run': None, 'reverted': False}, 'pending_run': None, 'built_by': [], 'models': [], 'skills': [],
@@ -109,7 +110,7 @@ class Pipeline:
     def resume(self, id, body):
         pl = self._load(id); a = body.get('action'); w = pl['waiting_for']
         if pl['status'] != 'waiting': raise VacoreError('El proceso no está en pausa.')
-        if w == 'budget' and a == 'more_calls': pl['request']['max_calls'] = min(MAX_CALLS, pl['request']['max_calls'] + 10)
+        if w == 'budget' and a == 'more_calls': pl['request']['max_calls'] = min(MAX_CALLS, pl['request']['max_calls'] + 10); pl['request']['max_tokens'] = min(MAX_TOKENS, pl['request'].get('max_tokens', DEFAULT_TOKENS) + 200_000)
         elif w == 'stuck' and a == 'more_rounds': pl['request']['max_fix_rounds'] = min(MAX_ROUNDS, pl['request']['max_fix_rounds'] + 2)
         elif w == 'stuck' and a == 'regen_tests':
             # For when the measurements, not the app, are probably wrong: new tests from the current code, plus two more rounds.
@@ -193,6 +194,8 @@ class Pipeline:
         req = pl['request']; last = ''
         for attempt in range(2):
             if pl['usage']['calls'] >= req['max_calls']: raise Stop('budget', f"Llegaste al límite de {req['max_calls']} llamadas a modelos. Puedes darle 10 más.")
+            used = pl['usage']['input_tokens'] + pl['usage']['output_tokens']; cap = req.get('max_tokens', DEFAULT_TOKENS)
+            if used >= cap: raise Stop('budget', f"Llegaste al límite de {cap:,} tokens ({used:,} usados). Puedes darle más.".replace(',', '.'))
             if self.s.pipeline_cancelled(pl['id']): raise Cancelled()
             system, skills = prompts.compose(role, text or req['objective'], (pl['spec'] or {}).get('stack', 'web-vanilla'), extra)
             payload = dict(data)

@@ -157,6 +157,13 @@ class PipelineTests(unittest.TestCase):
         sent = [d for r, d in self.script.calls if r == 'probador'][1]
         self.assertTrue(sent['pruebas_sospechosas'])
 
+    def test_token_budget_stops_and_can_be_extended(self):
+        self.make(); self.start(autonomy='auto', max_tokens=50_000); v = self.settle(); self.assertEqual(v['waiting_for'], 'browser_verify')
+        pl = self.pl._load(self.id); pl['usage']['input_tokens'] = 60_000; self.pl._save(pl)      # the process has already used more than its cap
+        v = self.browse()                                                                      # C1 fails -> the Corrector needs a call -> budget stop
+        self.assertEqual((v['status'], v['waiting_for']), ('waiting', 'budget')); self.assertIn('tokens', v['wait_msg'])
+        self.pl.resume(self.id, {'action': 'more_calls'}); v = self.settle(); self.assertEqual(v['request']['max_tokens'], 250_000)   # settle: the worker restarts; never leave it running into tearDown
+
     def test_budget_stops_and_can_be_extended(self):
         self.make(); self.start(autonomy='auto', max_calls=6); v = self.settle()
         for _ in range(10):
