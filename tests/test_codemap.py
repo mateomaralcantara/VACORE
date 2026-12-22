@@ -58,7 +58,8 @@ class WholeProjectTests(unittest.TestCase):
 
     def test_whole_project_query_sends_map_and_relevant_files(self):
         rid = self.e.start(self.p['id'], {'mode': 'tutor', 'objective': '¿cómo elige la máquina su jugada?', 'model': 't', 'files': [], 'whole': True}); self.assertEqual(self.wait(rid)['status'], 'completed')
-        d = self.seen[0]; self.assertIn('engine.py', d['project_map']); self.assertIn('juego/fichas.py', d['project_map'])
+        d = self.seen[0]; self.assertLessEqual(len(d['project_map']), 3600); self.assertLessEqual(sum(len(f['content']) for f in d['files']), 7500)      # modelo local: poco contexto
+        self.assertIn('engine.py', d['project_map']); self.assertIn('juego/fichas.py', d['project_map'])
         self.assertIn('ia.py', [f['path'] for f in d['files']]); self.assertNotIn('datos.txt', [f['path'] for f in d['files']]); self.assertNotIn('AIza', json.dumps(d))
         ev = ' '.join(x['message'] for x in self.s.rows('SELECT message FROM events WHERE run_id=?', (rid,))); self.assertIn('consulta sobre todo el proyecto', ev)
 

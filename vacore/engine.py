@@ -62,7 +62,14 @@ def request_json(url, payload=None, headers=None, timeout=180):
                 if msg: detail=' Ollama dice: '+msg
             except Exception: pass
         raise ProviderError(f'Proveedor respondió HTTP {e.code} ({hint}).{detail}',e.code) from None
-    except (OSError,ValueError) as e: raise ProviderError('No se pudo contactar al proveedor o interpretar su respuesta. Comprueba que está activo.',0) from None
+    except (OSError,ValueError) as e:
+        # Only the kind of failure is described, never its text: it could carry part of a URL or a key.
+        e=e.reason if isinstance(e,urllib.error.URLError) and isinstance(getattr(e,'reason',None),BaseException) else e      # urllib envuelve la causa real
+        why=('la conexión fue rechazada: el servicio no está activo' if isinstance(e,ConnectionRefusedError) else
+             'tardó demasiado en responder' if isinstance(e,TimeoutError) or 'timed out' in str(e).lower() else
+             'se cortó la conexión a mitad de la respuesta (con Ollama suele ser falta de memoria: prueba un modelo más pequeño o menos contexto)' if isinstance(e,(ConnectionResetError,ConnectionAbortedError,BrokenPipeError)) or 'RemoteDisconnected' in type(e).__name__ else
+             'la respuesta no tenía un formato válido' if isinstance(e,ValueError) else 'no se pudo establecer la conexión')
+        raise ProviderError(f'No se pudo contactar al proveedor o interpretar su respuesta: {why}. Comprueba que está activo.',0) from None
 
 def models():
     try:
@@ -259,10 +266,12 @@ class Engine:
             data={'objective':req['objective'],'files':[{'path':f['path'],'content':f['content']} for f in context]}
             if req.get('whole'):
                 cm=codemap.build(w); have={f['path'] for f in context}; room=max(8000,MAX_CONTEXT-sum(len(f['content']) for f in context))
+                local=req['provider']=='ollama' or (req['provider']=='auto' and not req.get('auto_providers'))
+                if local: room=min(room,7000)      # un modelo local pequeño se ahoga con 15 mil tokens: mejor poco y relevante
                 extra=codemap.retrieve(cm,req['objective'],budget=room,exclude=have)
                 if req['mode'] in EDIT_MODES:      # solo se puede reescribir un archivo que el modelo vio COMPLETO; los recortados quedan solo como lectura en el mapa
                     extra=[x for x in extra if not x['partial']]; context.extend(w.read(x['path']) for x in extra)
-                data['project_map']=codemap.map_text(cm)
+                data['project_map']=codemap.map_text(cm,3500 if local else 14000)
                 data['files']+=[{'path':x['path'],'content':x['content'],**({'parcial':True} if x['partial'] else {})} for x in extra]
                 s.event(id,'harness',f"consulta sobre todo el proyecto: {len(cm['files'])} archivo(s) mapeados, {len(extra)} enviados"+(f", {len(cm['omitted'])} omitido(s) por parecer claves" if cm['omitted'] else ''))
             elif req['include_tree']: data['file_index']=[f['path'] for f in w.tree()['files']][:180]
