@@ -33,3 +33,13 @@ Pestaña **Inventario**: recorre una carpeta (hasta 2 niveles), detecta proyecto
 ## Explorador de carpetas (0.4.x)
 
 «Abrir carpeta existente» y el Inventario tienen un botón **Examinar…**: se navega por las carpetas del equipo (solo nombres de carpetas, nunca archivos ni su contenido; las que parecen proyectos salen marcadas) y se rellena la ruta. Los navegadores no entregan rutas reales de carpetas, por eso la lista la da el servidor local; no se copia nada: el proyecto sigue donde está.
+
+## Consultar todo el proyecto (0.4.x)
+
+Casilla **Consultar todo el proyecto** (activa por defecto) en el Estudio. Un modelo solo ve unos 48 KB por consulta, así que VACORE lo resuelve con código (`vacore/codemap.py`, sin modelos y sin costo):
+1. **Mapa** de todos los archivos: clases, funciones, importaciones, títulos, scripts. Se envía siempre (hasta 14 KB, recortando detalle si hace falta).
+2. **Búsqueda** de los archivos y fragmentos más relacionados con la pregunta (por nombre, contenido y raíz de las palabras); los grandes se envían solo en la parte relevante, marcados como parciales.
+3. **Claves**: un archivo que parezca contener claves o contraseñas nunca entra en el mapa ni en la búsqueda, y para modelos en la nube se rechaza aunque lo marques a mano.
+4. En los modos que editan (Ingeniería, Diagnóstico) solo se envían archivos completos, para que ningún archivo recortado pueda reescribirse y perder contenido.
+
+Límites: la búsqueda es léxica (no semántica), así que una pregunta con palabras muy distintas a las del código puede no encontrar el archivo; el mapa lo compensa porque el modelo ve todos los nombres y puede decir qué archivo falta abrir.

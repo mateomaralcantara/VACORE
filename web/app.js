@@ -283,7 +283,8 @@ async function startRun(mode, objective, extra = {}) {
   }
   const body = {
     mode, provider, model, objective, consent,
-    files: extra.files ?? contextFiles(),
+    files: extra.files ?? ($('whole').checked && !state.picked.size && mode !== 'builder' ? [] : contextFiles()),
+    whole: $('whole').checked,
     include_tree: true, include_memory: $('includeMemory').checked,
     tutor_level: $('tutorLevel').value,
   };

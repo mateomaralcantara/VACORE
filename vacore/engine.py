@@ -1,7 +1,7 @@
 """Model adapters and bounded, review-first agent harness."""
 import os, json, threading, urllib.request, urllib.error, time
 from .core import Workspace, MODES, SKILLS, MAX_CONTEXT, VacoreError
-from . import providers as P, router
+from . import providers as P, router, codemap
 from .prompts import REGLAS_WEB
 from .providers import ProviderError, COMPAT, REMOTE_IDS
 
@@ -184,13 +184,14 @@ def clean_lesson(raw):
     lesson={'summary':_text(raw.get('summary'),6000),'steps':steps,'concepts':concepts,'check_question':_text(raw.get('check_question'),1000)}
     return lesson if any([lesson['summary'],steps,concepts,lesson['check_question']]) else None
 
-def system_prompt(mode,agent,skill,level,has_errors,has_selection):
+def system_prompt(mode,agent,skill,level,has_errors,has_selection,whole=False):
     edit=mode in EDIT_MODES
     parts=['Eres VACORE, especialista '+agent+'. '+SKILLS[skill]]
     if edit: parts.append(WEB_RULES)
     if mode=='builder': parts.append('Estás creando el proyecto desde cero: incluye todos los archivos necesarios para que funcione.')
     if has_errors: parts.append('runtime_errors contiene errores reales de la vista previa: corrige su causa, no el síntoma.')
     if has_selection: parts.append('selection contiene el fragmento de código que el estudiante marcó: céntrate en él.')
+    if whole: parts.append('Consulta sobre TODO el proyecto: project_map describe cada archivo (qué contiene y qué usa) y files trae los más relacionados con la pregunta, a veces solo partes (parcial). Responde sobre el proyecto entero y cita archivos. Si la respuesta depende de un archivo que no recibiste completo, dilo y nombra cuál habría que abrir; no inventes su contenido.')
     parts.append(TUTOR_LEVELS[level])
     parts.append('Responde en español como JSON con claves answer (texto), plan (lista de textos), changes (lista de objetos path, content con el archivo COMPLETO) '
                  'y lesson (objeto con summary, steps como lista de objetos path, what, why, concepts como lista de objetos name, explanation, y check_question), '
@@ -234,12 +235,14 @@ class Engine:
             if not isinstance(selection,dict) or not isinstance(selection.get('path'),str) or not isinstance(selection.get('text'),str) or not selection['text'].strip() or len(selection['text'])>MAX_SELECTION: raise VacoreError('Selección de código inválida (máximo 8000 caracteres).')
             w.read(selection['path'])  # the selected file must be inside the project and readable
             selection={'path':selection['path'],'text':selection['text']}
+        cloud=provider!='ollama' or bool(auto)
         for p in files:
             f=w.read(p); total+=len(f['content'].encode('utf-8'))
+            if cloud and codemap.looks_secret(f['content']): raise VacoreError(f'«{p}» parece contener claves o contraseñas y no se envía a la nube. Quítalas de ese archivo (o desmárcalo del contexto) y vuelve a intentarlo.')
             if total>MAX_CONTEXT: raise VacoreError('El contexto seleccionado supera 48 KB. Reduce los archivos.')
             context.append(f)
         req={'mode':mode,'objective':goal,'provider':provider,'model':model,'files':files,'consent':body.get('consent') is True,'include_memory':body.get('include_memory') is True,
-             'include_tree':body.get('include_tree') is True or mode=='builder','errors':errors,'selection':selection,'tutor_level':level,'auto_providers':auto,'priority':priority}
+             'include_tree':body.get('include_tree') is True or mode=='builder','whole':body.get('whole') is True and mode in ('tutor','architect','review','debug','coder'),'errors':errors,'selection':selection,'tutor_level':level,'auto_providers':auto,'priority':priority}
         # No queued paid requests; one agent execution at a time.
         if not self.slot.acquire(blocking=False): raise VacoreError('Hay una ejecución activa. Espera o cancélala.')
         try:
@@ -254,12 +257,20 @@ class Engine:
             s.state(id,'running'); mode=req['mode']; label,harness,agent,skill=MODES[mode]
             s.event(id,'harness',f'{harness} / {agent} / {skill}'); w=Workspace(s.project(pid)['root'])
             data={'objective':req['objective'],'files':[{'path':f['path'],'content':f['content']} for f in context]}
-            if req['include_tree']: data['file_index']=[f['path'] for f in w.tree()['files']][:180]
+            if req.get('whole'):
+                cm=codemap.build(w); have={f['path'] for f in context}; room=max(8000,MAX_CONTEXT-sum(len(f['content']) for f in context))
+                extra=codemap.retrieve(cm,req['objective'],budget=room,exclude=have)
+                if req['mode'] in EDIT_MODES:      # solo se puede reescribir un archivo que el modelo vio COMPLETO; los recortados quedan solo como lectura en el mapa
+                    extra=[x for x in extra if not x['partial']]; context.extend(w.read(x['path']) for x in extra)
+                data['project_map']=codemap.map_text(cm)
+                data['files']+=[{'path':x['path'],'content':x['content'],**({'parcial':True} if x['partial'] else {})} for x in extra]
+                s.event(id,'harness',f"consulta sobre todo el proyecto: {len(cm['files'])} archivo(s) mapeados, {len(extra)} enviados"+(f", {len(cm['omitted'])} omitido(s) por parecer claves" if cm['omitted'] else ''))
+            elif req['include_tree']: data['file_index']=[f['path'] for f in w.tree()['files']][:180]
             if req['include_memory']: data['memory']=[m['note'] for m in s.memory(pid)[:5]]
             if req.get('errors'): data['runtime_errors']=req['errors']
             if req.get('selection'): data['selection']=req['selection']
             edit=mode in EDIT_MODES
-            system=system_prompt(mode,agent,skill,req.get('tutor_level','explicacion'),bool(req.get('errors')),bool(req.get('selection')))
+            system=system_prompt(mode,agent,skill,req.get('tutor_level','explicacion'),bool(req.get('errors')),bool(req.get('selection')),bool(req.get('whole')))
             messages=[{'role':'system','content':system},{'role':'user','content':json.dumps(data,ensure_ascii=False)}]
             if len(messages[1]['content'].encode('utf-8'))>100_000: raise VacoreError('Contexto combinado excesivo.')
             if req['provider']=='auto':
