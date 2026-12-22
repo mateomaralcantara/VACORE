@@ -8,7 +8,7 @@ applied change keeps its before/after record, so it can be rolled back from the 
 """
 import copy, hashlib, json, re, threading, time
 from .core import VacoreError, Workspace, MAX_CHANGES, now
-from . import prompts, staticcheck
+from . import prompts, staticcheck, pyrun
 from .engine import TUTOR_LEVELS, clean_lesson
 
 STAGES = ('brief', 'plan', 'build', 'verify', 'review', 'fix', 'polish', 'docs', 'accept')
@@ -16,7 +16,7 @@ STAGE_LABEL = {'brief': 'Especificación', 'plan': 'Arquitectura', 'build': 'Con
                'fix': 'Corrección', 'polish': 'Pulido', 'docs': 'Documentación', 'accept': 'Aceptación'}
 # Where each autonomy level stops to ask you. The final acceptance always asks.
 AUTONOMY = {'pasos': {'spec', 'plan', 'step', 'review', 'fix', 'polish'}, 'puntos': {'spec', 'plan'}, 'auto': set()}
-ROLE_TIER = {'producto': 2, 'arquitecto': 3, 'constructor': 2, 'probador': 2, 'revisor': 3, 'corrector': 2, 'pulido': 2, 'docs': 1}
+ROLE_TIER = {'producto': 2, 'arquitecto': 3, 'constructor': 2, 'probador': 2, 'probadorpy': 2, 'revisor': 3, 'corrector': 2, 'pulido': 2, 'docs': 1}
 DEFAULT_CALLS, MAX_CALLS = 40, 150
 DEFAULT_TOKENS, MAX_TOKENS = 600_000, 3_000_000   # input + output tokens across the whole process (when the provider reports them)
 DEFAULT_ROUNDS, MAX_ROUNDS = 3, 10
@@ -55,7 +55,12 @@ class Pipeline:
         if not goal or len(goal) > 6000: raise VacoreError('Escribe qué quieres construir (máximo 6000 caracteres).')
         autonomy = body.get('autonomy', 'puntos'); verify = body.get('verify', 'browser'); level = body.get('tutor_level', 'explicacion')
         if autonomy not in AUTONOMY: raise VacoreError('Nivel de autonomía inválido.')
-        if verify not in ('browser', 'static'): raise VacoreError('Modo de verificación inválido.')
+        kind = body.get('kind', 'web')
+        if kind not in ('web', 'python'): raise VacoreError('Tipo de proyecto inválido.')
+        if kind == 'python':
+            if body.get('run_code') is not True: raise VacoreError('Marca la casilla de autorización: VACORE ejecutará en tu equipo el programa Python que genere y sus pruebas.')
+            verify = 'python'
+        if verify not in ('browser', 'static', 'python'): raise VacoreError('Modo de verificación inválido.')
         if level not in TUTOR_LEVELS: raise VacoreError('Nivel de tutor inválido.')
         provider, model, auto, priority = self.e.provider_cfg(body)
         if provider != 'auto' and not model: raise VacoreError('Selecciona un modelo.')
@@ -63,7 +68,7 @@ class Pipeline:
         if any(x['status'] in ACTIVE for x in self.s.pipelines(pid)): raise VacoreError('Este proyecto ya tiene un proceso activo. Termínalo o cancélalo primero.')
         self.s.project(pid)
         pl = {'status': 'running', 'stage': 'brief', 'waiting_for': None, 'wait_msg': '',
-              'request': {'objective': goal, 'autonomy': autonomy, 'verify': verify, 'provider': provider, 'model': model, 'consent': body.get('consent') is True,
+              'request': {'objective': goal, 'kind': kind, 'autonomy': autonomy, 'verify': verify, 'provider': provider, 'model': model, 'consent': body.get('consent') is True,
                           'auto_providers': auto, 'priority': priority, 'tutor_level': level, 'max_calls': calls, 'max_tokens': self._int(body.get('max_tokens'), DEFAULT_TOKENS, 50_000, MAX_TOKENS), 'max_fix_rounds': rounds, 'polish': body.get('polish', True) is not False},
               'spec': None, 'plan': None, 'criteria': [], 'step_index': 0, 'tests': None, 'tests_regen': 0, 'verify': None, 'static': [], 'apply_failures': [], 'fix_probe': None, 'last_fix_sig': None, 'suspect_tests': None,
               'findings': [], 'fix_round': 0, 'fix_source': None, 'review_round': 0, 'reviewed_hash': None, 'code_hash': None, 'history': [],
@@ -197,7 +202,7 @@ class Pipeline:
             used = pl['usage']['input_tokens'] + pl['usage']['output_tokens']; cap = req.get('max_tokens', DEFAULT_TOKENS)
             if used >= cap: raise Stop('budget', f"Llegaste al límite de {cap:,} tokens ({used:,} usados). Puedes darle más.".replace(',', '.'))
             if self.s.pipeline_cancelled(pl['id']): raise Cancelled()
-            system, skills = prompts.compose(role, text or req['objective'], (pl['spec'] or {}).get('stack', 'web-vanilla'), extra)
+            system, skills = prompts.compose(role, text or req['objective'], 'python' if req.get('kind') == 'python' else (pl['spec'] or {}).get('stack', 'web-vanilla'), extra)
             payload = dict(data)
             if last: payload['correccion_pedida'] = 'Tu respuesta anterior no sirvió: ' + last + ' Corrígelo y responde otra vez con el JSON completo.'
             user = json.dumps(payload, ensure_ascii=False)
@@ -313,13 +318,14 @@ class Pipeline:
         req = pl['request']; data = {'objective': req['objective'], 'file_index': self._index(pl)}
         if pl['feedback']: data['feedback'] = pl['feedback']; data['especificacion_anterior'] = pl['spec']
         spec, run = self._call(pl, 'producto', data, self._v_spec, 'architect', text=req['objective'])
+        if req.get('kind') == 'python': spec['stack'] = 'python'
         pl['spec'] = spec; pl['feedback'] = None; pl['plan'] = None; pl['tests'] = None
         pl['criteria'] = [{**c, 'status': 'pending', 'evidence': ''} for c in spec['criteria']]
         self._log(pl, f"Especificación lista: {len(spec['criteria'])} criterios de aceptación." + (' El modelo pregunta: ' + ' · '.join(spec['questions']) if spec['questions'] else ''))
         pl['stage'] = 'plan'; self._checkpoint(pl, 'spec', 'Revisa la especificación y los criterios de aceptación. Aprueba o pide cambios.')
 
     # ------------------------------------------------------------------ stage 1: plan
-    def _v_plan(self, obj, run_id, ids, existing, w):
+    def _v_plan(self, obj, run_id, ids, existing, w, kind='web'):
         files = []; steps = []
         def clean(path):
             p = _txt(path, 200)
@@ -341,7 +347,11 @@ class Pipeline:
         if not steps: raise VacoreError('El plan necesita al menos un paso con archivos.')
         missing = [i for i in ids if i not in {c for s in steps for c in s['covers']}]
         if missing: raise VacoreError('Los pasos no cubren estos criterios de aceptación: ' + ', '.join(missing) + '. Ajusta covers o añade un paso.')
-        if 'index.html' not in [f['path'] for f in files] and 'index.html' not in existing: raise VacoreError('El plan debe incluir index.html en la raíz.')
+        if kind == 'python':
+            if 'main.py' not in [f['path'] for f in files] and 'main.py' not in existing: raise VacoreError('El plan debe incluir main.py en la raíz (punto de entrada del programa).')
+            if any(not f['path'].endswith(('.py', '.md', '.txt', '.json')) for f in files): raise VacoreError('Un programa Python solo lleva archivos .py (y como mucho .md, .txt o .json).')
+            if any(f['path'].startswith('tests/') for f in files): raise VacoreError('No planifiques la carpeta tests/: las pruebas las escribe otra etapa.')
+        elif 'index.html' not in [f['path'] for f in files] and 'index.html' not in existing: raise VacoreError('El plan debe incluir index.html en la raíz.')
         if len(files) > 12: raise VacoreError('Demasiados archivos (máximo 12).')
         return {'files': files, 'steps': steps, 'risks': _list(obj.get('risks'), 8, 300), 'summary': f'{len(steps)} paso(s), {len(files)} archivo(s)'}
 
@@ -349,7 +359,7 @@ class Pipeline:
         ids = [c['id'] for c in pl['criteria']]; existing = self._index(pl); w = self._ws(pl)
         data = {'especificacion': pl['spec'], 'file_index': existing}
         if pl['plan_feedback']: data['feedback'] = pl['plan_feedback']; data['plan_anterior'] = pl['plan']
-        plan, run = self._call(pl, 'arquitecto', data, lambda o, r: self._v_plan(o, r, ids, existing, w), 'architect', text=pl['spec']['summary'] + ' ' + pl['request']['objective'])
+        plan, run = self._call(pl, 'arquitecto', data, lambda o, r: self._v_plan(o, r, ids, existing, w, pl['request'].get('kind', 'web')), 'architect', text=pl['spec']['summary'] + ' ' + pl['request']['objective'])
         pl['plan'] = plan; pl['plan_feedback'] = None; pl['step_index'] = 0; self._log(pl, 'Plan listo: ' + plan['summary'] + '.')
         pl['stage'] = 'build'; self._checkpoint(pl, 'plan', 'Revisa el plan de archivos y pasos. Aprueba o pide cambios.')
 
@@ -388,9 +398,60 @@ class Pipeline:
         if not tests: raise VacoreError('No devolviste ninguna prueba válida: usa solo los pasos permitidos, selectores que existan y al menos un expect_*.')
         return {'tests': tests, 'dropped': dropped, 'summary': f'{len(tests)} prueba(s)' + (f' ({dropped} descartada(s) por usar selectores que no existen en el código)' if dropped else '')}
 
+    def _static(self, pl, files): return (pyrun.check_py(files) if pl['request'].get('kind') == 'python' else staticcheck.check(files))
+
+    def _v_tests_py(self, obj, run_id, auto_ids, code):
+        """Pruebas unittest del Probador: solo imports y llamadas permitidos, y solo nombres que existen en el código."""
+        out = []; dropped = 0; names = {}
+        for p, t in code.items():
+            if p.endswith('.py'): names[p[:-3].replace('/', '.')] = t
+        for f in (obj.get('files') if isinstance(obj.get('files'), list) else [])[:4]:
+            if not isinstance(f, dict) or not isinstance(f.get('path'), str) or not isinstance(f.get('content'), str): continue
+            cov = pyrun.validate_test_file(f['path'], f['content'], auto_ids)
+            ghost = False
+            for m in re.finditer(r'^\s*from\s+([\w.]+)\s+import\s+([^\n]+)', f['content'], re.M):
+                mod = m.group(1)
+                if mod in ('unittest', 'unittest.mock') or mod.split('.')[0] in pyrun.ALLOWED_TEST_MODULES: continue
+                src = names.get(mod)
+                if src is None: ghost = True; break
+                for n in re.findall(r'[A-Za-z_]\w*', m.group(2).split('#')[0]):
+                    if n != 'as' and not re.search(r'(?:^|\n)\s*(?:def|class)\s+' + n + r'\b|(?:^|\n)' + n + r'\s*=', src) and n not in ('import',): ghost = True; break
+                if ghost: break
+            if ghost: dropped += 1; continue
+            out.append({'path': f['path'], 'content': f['content'], 'criteria': sorted(cov)})
+        if not out: raise VacoreError('No devolviste ninguna prueba válida: archivos tests/test_<nombre>.py con métodos test_C<n>_<descripción>, que importen solo módulos que existen y nombres que existen en el código.')
+        return {'tests': out, 'dropped': dropped, 'summary': f'{len(out)} archivo(s) de pruebas' + (f' ({dropped} descartado(s) por importar nombres que no existen en el código)' if dropped else '')}
+
+    def _st_verify_py(self, pl, files):
+        if any(f['severity'] == 'alta' for f in pl['static']):      # código peligroso o que ni compila: no se ejecuta, se corrige primero
+            self._log(pl, 'El análisis encontró problemas graves: el programa no se ejecuta hasta corregirlos.'); self._finish_verify(pl, [], None, False); return
+        auto = [c for c in pl['criteria'] if c['check'] == 'auto']
+        if pl['tests'] is None:
+            pl['tests'] = []
+            if auto:
+                code = {p: t for p, t in files.items() if p.endswith('.py') and not p.startswith('tests/')}
+                try:
+                    res, run = self._call(pl, 'probadorpy', {'criterios': auto, **({'pruebas_sospechosas': pl['suspect_tests']} if pl.get('suspect_tests') else {}), 'files': [{'path': p, 'content': t} for p, t in _fit(code, CONTEXT_BYTES)[0].items()]},
+                                          lambda o, r: self._v_tests_py(o, r, {c['id'] for c in auto}, code), 'review', text=pl['spec']['summary'] + ' ' + ' '.join(c['text'] for c in auto))
+                    pl['tests'] = res['tests']; pl['suspect_tests'] = None; self._log(pl, f"{res['summary']} preparado(s).")
+                except VacoreError as e: self._log(pl, 'No se pudieron generar pruebas automáticas: ' + str(e)[:200])
+        self._log(pl, 'Ejecutando el programa y sus pruebas en una copia temporal…')
+        errors, rows = [], []
+        results, out = pyrun.run_tests(self._ws(pl), {t['path']: t['content'] for t in (pl['tests'] or [])}, timeout=pyrun.TIMEOUT)
+        if results is None: errors.append(out)
+        elif not results and pl['tests']: errors.append('No se ejecutó ninguna prueba. Salida: ' + out[-300:].strip())
+        for r in results or []:
+            m = re.search(r'\.(test_(C\d+)_\w*)$', r['id'])
+            if not m:
+                if r['status'] in ('fail', 'error'): errors.append(f"{r['id'].rsplit('.', 1)[-1]}: {r['detail'][-300:].strip()}")
+                continue
+            rows.append({'criterion': m.group(2), 'name': m.group(1), 'ok': r['status'] in ('ok', 'skip'), 'detail': '' if r['status'] in ('ok', 'skip') else (r['detail'][-300:].strip() or 'falló')})
+        self._finish_verify(pl, errors, rows, True)
+
     def _st_verify(self, pl):
         files = self._read_all(pl, STATIC_BYTES); pl['code_hash'] = _digest(files)
-        pl['static'] = staticcheck.check(files) + pl['apply_failures']
+        pl['static'] = self._static(pl, files) + pl['apply_failures']
+        if pl['request'].get('kind') == 'python': return self._st_verify_py(pl, files)
         auto = [c for c in pl['criteria'] if c['check'] == 'auto']
         if pl['tests'] is None:
             pl['tests'] = []
@@ -410,7 +471,7 @@ class Pipeline:
             rs = byc.get(c['id'], [])
             if c['check'] == 'manual': c['status'] = 'manual'; c['evidence'] = 'Requiere tu revisión visual.'
             elif not rs: c['status'] = 'manual'; c['evidence'] = 'Sin prueba automática: ' + ('solo verificación estática.' if not browser else 'no se pudo probar sola.')
-            elif all(r['ok'] for r in rs): c['status'] = 'pass'; c['evidence'] = f'{len(rs)} prueba(s) correctas en el navegador.'
+            elif all(r['ok'] for r in rs): c['status'] = 'pass'; c['evidence'] = f"{len(rs)} prueba(s) correctas {'ejecutando el programa en Python' if pl['request'].get('kind') == 'python' else 'en el navegador'}."
             else:
                 bad = [r for r in rs if not r['ok']]; c['status'] = 'fail'; c['evidence'] = '; '.join(f"«{r['name']}»: {r['detail']}" for r in bad)[:400]
                 failures += [{'kind': 'prueba', 'criterion': c['id'], 'test': r['name'], 'detail': r['detail']} for r in bad]
@@ -427,7 +488,7 @@ class Pipeline:
                 pl['criteria'] = before; pl['verify'] = prev_verify
                 if pl['history']: pl['history'][-1]['answer'] += f" [REVERTIDA: empeoró, rompió {', '.join(broke)}. No repitas este enfoque]"
                 self._log(pl, f"La ronda del Corrector rompió {', '.join(broke)} sin mejorar nada: se revirtió y el proyecto quedó como antes.")
-                pl['stage'] = 'fix'; pl['fix_source'] = 'verify'; pl['static'] = staticcheck.check(self._read_all(pl, STATIC_BYTES)) + pl['apply_failures']; return
+                pl['stage'] = 'fix'; pl['fix_source'] = 'verify'; pl['static'] = self._static(pl, self._read_all(pl, STATIC_BYTES)) + pl['apply_failures']; return
             for f in failures:
                 if f.get('criterion') in broke: f['regresion'] = True
         for e in dict.fromkeys(errors or []): failures.append({'kind': 'consola', 'detail': e})
@@ -437,9 +498,9 @@ class Pipeline:
                 failures.append({'kind': 'estático', 'file': f['file'], 'detail': f['problem']})
         for i, f in enumerate(failures): f['id'] = f'F{i + 1}'
         pl['verify'] = {'browser': browser, 'errors': errors or [], 'results': results or [], 'failures': failures, 'passed': not failures}
-        if browser: pl['verified_in'] = 'browser'
+        if browser: pl['verified_in'] = 'python' if pl['request'].get('kind') == 'python' else 'browser'
         elif not pl['verified_in']: pl['verified_in'] = 'static'
-        self._log(pl, 'Verificación ' + ('en navegador' if browser else 'estática') + ': ' + (f'{len(failures)} fallo(s).' if failures else 'sin fallos.'))
+        self._log(pl, 'Verificación ' + (('ejecutando Python' if pl['request'].get('kind') == 'python' else 'en navegador') if browser else 'estática') + ': ' + (f'{len(failures)} fallo(s).' if failures else 'sin fallos.'))
         if pl['polish']['pending']:   # verifying after the polish pass: never leave the project worse
             pl['polish']['pending'] = False
             if failures: self._revert_polish(pl)
@@ -548,7 +609,7 @@ class Pipeline:
         open_f = [f for f in pl['findings'] if f['severity'] != 'baja']
         pl['report'] = {'criteria': cr, 'counts': counts, 'open_findings': open_f, 'notes': [f for f in pl['findings'] if f['severity'] == 'baja'], 'files': [f['path'] for f in self._ws(pl).tree()['files']],
                         'calls': pl['usage']['calls'], 'fix_rounds': pl['fix_round'], 'reviews': pl['review_round'], 'models': pl['models'],
-                        'verified': {'browser': 'en el navegador', 'static': 'solo estática'}.get(pl['verified_in'], 'no realizada'),
+                        'verified': {'browser': 'en el navegador', 'python': 'ejecutando el programa con Python', 'static': 'solo estática'}.get(pl['verified_in'], 'no realizada'),
                         'polish': 'omitido' if not pl['request']['polish'] else 'revertido' if pl['polish']['reverted'] else 'aplicado' if pl['polish']['run'] else 'sin cambios',
                         'accepted_with_failures': pl['accepted_with_failures'], 'stages': [s['id'] for s in self._progress(pl) if s['state'] == 'done']}
         raise Stop('final_accept', 'Informe de aceptación listo. Revisa cada criterio con su evidencia y acepta el proyecto, o pide más cambios desde el estudio.')

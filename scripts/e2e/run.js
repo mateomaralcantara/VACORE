@@ -198,6 +198,17 @@ require('fs').mkdirSync(out, { recursive: true });
   await page.waitForFunction(() => document.getElementById('lesson').textContent.includes('const marcaVSCode'));
   if (await page.evaluate(() => { let bad = false; try { window.dispatchEvent(new MessageEvent('message', {data: {vacore: 'explain', root: 'x', path: 'a.js', text: 'y'}, origin: 'http://evil.example'})); } catch (e) { bad = true; } return bad; })) throw Error('unexpected throw');
   step('VS Code bridge: selection from the editor opened in the Tutor');
+  // Python programs: the type selector shows the authorization to run code, and the process refuses to start without it.
+  await page.click('.tab[data-view="studio"]');
+  await page.selectOption('#mode', 'pipeline');
+  if (!(await page.isHidden('#runCodeLabel'))) throw Error('run-code authorization should be hidden for web projects');
+  await page.selectOption('#kind', 'python');
+  if (!(await page.isVisible('#runCodeLabel'))) throw Error('run-code authorization should show for Python programs');
+  await page.fill('#objective', 'Una calculadora en Python');
+  await page.click('#run');
+  await page.waitForFunction(() => /autorización para ejecutar/.test(document.getElementById('notice').textContent));
+  await page.selectOption('#kind', 'web'); await page.selectOption('#mode', 'review');
+  step('Python programs: type selector, authorization required to run code');
   // Folder picker: browse to a project instead of typing its path.
   const path = require('path');
   await page.click('#addProject');

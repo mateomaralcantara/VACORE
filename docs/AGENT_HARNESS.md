@@ -104,3 +104,14 @@ Pestaña **Práctica**: el modelo redacta preguntas de opción múltiple sobre e
 - **Examen** (`kind: "exam"`, 10 preguntas del mismo rol «ejercicios»): hasta terminar no sale ni la respuesta ni la explicación; se pueden cambiar respuestas; `POST /api/practice/<id>/finish` exige todas contestadas, suma al progreso una sola vez y aprueba con 70 % o más.
 - **Constancia interna** (`GET /api/practice/<id>/certificate?name=`): solo para un examen aprobado; lleva nombre, proyecto, nota, fecha y un código `VACORE-<12 hex>`. Dice expresamente que no es un título ni tiene validez oficial. Se muestra en la propia página y se imprime o guarda como PDF desde el navegador.
 
+## Programas de Python (tipo de proyecto «Programa de Python»)
+
+En el proceso completo, «Tipo de proyecto → Programa de Python» cambia la pila y la verificación:
+- **Roles y habilidades:** las mismas etapas, con reglas de Python (`main.py` en la raíz, solo biblioteca estándar, lógica en módulos importables) y la habilidad `python-programa` en lugar de las web. El plan debe incluir `main.py`.
+- **Probador de Python** (`probadorpy`): escribe archivos `tests/test_<nombre>.py` con `unittest`; cada método se llama `test_C<n>_<descripción>` para atar la prueba a su criterio. Las pruebas no se guardan en tu proyecto.
+- **Puertas de código:** una prueba solo puede importar la biblioteca estándar «inofensiva» y módulos del proyecto (nada de `os`, `open()`, `subprocess`, red); si importa un módulo o un nombre que no existe en el código, se descarta antes de ejecutarla.
+- **Análisis estático:** sintaxis, módulos peligrosos (`subprocess`, `socket`, `shutil`, `urllib`…), `eval`/`exec`, borrado de archivos y paquetes que no sean de la biblioteca estándar. Si hay hallazgos graves **no se ejecuta nada**: primero los corrige el Corrector.
+- **Ejecución real** (`vacore/pyrun.py`, `pyrunner.py`): en una copia temporal, con el entorno limpio (sin claves de VACORE), 60 s máximo y salida limitada. Cada resultado se asigna a su criterio; lo demás (errores de importación, bucles infinitos) llega al Corrector como fallo.
+- **Qué NO es:** no es una caja aislada. El código se ejecuta con tus permisos y no se bloquea la red a nivel del sistema; la barrera es el análisis previo, la copia y tu autorización (casilla obligatoria). Para programas con servidores, bases de datos o paquetes externos todavía no hay soporte.
+- Las regresiones, la reversión automática del Corrector, el presupuesto y el resto de las puertas funcionan igual que en el tipo web.
+

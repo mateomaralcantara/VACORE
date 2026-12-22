@@ -266,7 +266,7 @@ $('detectSettings').onclick = safe(detect);
 $('provider').onchange = renderModels;
 
 // ---------- runs ----------
-function updateRunLabel() { $('run').textContent = RUN_LABEL[$('mode').value] || 'Ejecutar'; $('autonomyBox').hidden = $('mode').value !== 'pipeline'; }
+function updateRunLabel() { $('run').textContent = RUN_LABEL[$('mode').value] || 'Ejecutar'; $('autonomyBox').hidden = $('kindField').hidden = $('mode').value !== 'pipeline'; $('runCodeLabel').hidden = $('mode').value !== 'pipeline' || $('kind').value !== 'python'; }
 $('mode').onchange = updateRunLabel;
 
 async function startRun(mode, objective, extra = {}) {
@@ -296,7 +296,8 @@ async function startRun(mode, objective, extra = {}) {
     if (mode === 'pipeline') {
       const calls = 'Un proceso completo hace unas 8 a 16 llamadas a modelos (límite 40): especifica, planifica, construye, prueba, revisa, corrige, pule y documenta. Con modelos locales puede tardar bastante.';
       if (!confirm(calls + '\n\nLos cambios se aplican en la carpeta del proyecto y se pueden revertir uno a uno. ¿Empezar?')) return;
-      body.autonomy = $('autonomy').value; body.verify = 'browser';
+      body.autonomy = $('autonomy').value; body.verify = 'browser'; body.kind = $('kind').value;
+      if (body.kind === 'python') { if (!$('runCode').checked) throw Error('Marca la casilla de autorización para ejecutar el programa Python en tu equipo.'); body.run_code = true; }
       const pr = await api(url('pipelines'), body);
       notice('Proceso iniciado. Verás cada etapa en el panel «Proceso completo».');
       await showPipeline(pr.id);
@@ -879,3 +880,5 @@ $('folderCancel').onclick = () => $('folderDialog').close();
 $('folderUse').onclick = () => { if (picker.current?.path) { picker.target.value = picker.current.path; picker.target.dispatchEvent(new Event('input')); } $('folderDialog').close(); };
 $('browseProject').onclick = () => pickFolder($('projectPath'));
 $('invBrowse').onclick = () => pickFolder($('invPath'));
+
+$('kind').onchange = updateRunLabel;
