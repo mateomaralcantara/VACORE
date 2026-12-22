@@ -266,7 +266,7 @@ $('detectSettings').onclick = safe(detect);
 $('provider').onchange = renderModels;
 
 // ---------- runs ----------
-function updateRunLabel() { $('run').textContent = RUN_LABEL[$('mode').value] || 'Ejecutar'; $('autonomyBox').hidden = $('kindField').hidden = $('mode').value !== 'pipeline'; $('runCodeLabel').hidden = $('mode').value !== 'pipeline' || $('kind').value !== 'python'; }
+function updateRunLabel() { $('run').textContent = RUN_LABEL[$('mode').value] || 'Ejecutar'; $('autonomyBox').hidden = $('kindField').hidden = $('mode').value !== 'pipeline'; $('runCodeLabel').hidden = $('mode').value !== 'pipeline' || $('kind').value === 'web'; }
 $('mode').onchange = updateRunLabel;
 
 async function startRun(mode, objective, extra = {}) {
@@ -297,7 +297,7 @@ async function startRun(mode, objective, extra = {}) {
       const calls = 'Un proceso completo hace unas 8 a 16 llamadas a modelos (límite 40): especifica, planifica, construye, prueba, revisa, corrige, pule y documenta. Con modelos locales puede tardar bastante.';
       if (!confirm(calls + '\n\nLos cambios se aplican en la carpeta del proyecto y se pueden revertir uno a uno. ¿Empezar?')) return;
       body.autonomy = $('autonomy').value; body.verify = 'browser'; body.kind = $('kind').value;
-      if (body.kind === 'python') { if (!$('runCode').checked) throw Error('Marca la casilla de autorización para ejecutar el programa Python en tu equipo.'); body.run_code = true; }
+      if (body.kind !== 'web') { if (!$('runCode').checked) throw Error('Marca la casilla de autorización para ejecutar el programa generado en tu equipo.'); body.run_code = true; }
       const pr = await api(url('pipelines'), body);
       notice('Proceso iniciado. Verás cada etapa en el panel «Proceso completo».');
       await showPipeline(pr.id);
@@ -569,6 +569,13 @@ function list(items, cls) { const ul = el('ul', undefined, cls); items.forEach(x
 function renderSpec(p) {
   const d = el('div', undefined, 'pipe-block'), s = p.spec;
   d.append(el('h4', s.title), el('p', s.summary));
+  if (s.decision) {
+    const x = s.decision, name = {web: 'Aplicación web', python: 'Programa de Python', node: 'Programa de Node.js'}[x.kind] || x.kind;
+    d.append(el('strong', 'Decisión del arquitecto de solución: ' + name), el('p', x.reason));
+    if (x.alternatives?.length) d.append(list(x.alternatives.map(a => `No ${a.kind}: ${a.why_not}`)));
+    if (x.structure?.length) { d.append(el('strong', 'Estructura prevista')); d.append(list(x.structure)); }
+    if (x.limits?.length) { d.append(el('strong', 'Límites', 'warn-text')); d.append(list(x.limits)); }
+  }
   if (s.features?.length) { d.append(el('strong', 'Funciones')); d.append(list(s.features)); }
   if (s.assumptions?.length) { d.append(el('strong', 'Supuestos del agente')); d.append(list(s.assumptions)); }
   if (s.questions?.length) { d.append(el('strong', 'El agente pregunta (respóndele en «Pedir cambios»)', 'warn-text')); d.append(list(s.questions)); }

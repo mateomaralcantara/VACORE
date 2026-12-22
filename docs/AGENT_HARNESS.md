@@ -104,7 +104,15 @@ Pestaña **Práctica**: el modelo redacta preguntas de opción múltiple sobre e
 - **Examen** (`kind: "exam"`, 10 preguntas del mismo rol «ejercicios»): hasta terminar no sale ni la respuesta ni la explicación; se pueden cambiar respuestas; `POST /api/practice/<id>/finish` exige todas contestadas, suma al progreso una sola vez y aprueba con 70 % o más.
 - **Constancia interna** (`GET /api/practice/<id>/certificate?name=`): solo para un examen aprobado; lleva nombre, proyecto, nota, fecha y un código `VACORE-<12 hex>`. Dice expresamente que no es un título ni tiene validez oficial. Se muestra en la propia página y se imprime o guarda como PDF desde el navegador.
 
-## Programas de Python (tipo de proyecto «Programa de Python»)
+## Tipos de proyecto: web, Python y Node.js (`vacore/kinds.py`)
+
+El campo «Tipo de proyecto» elige la pila. Cada tipo ejecutable (`RUNTIMES`) aporta: reglas de prompt, una habilidad, un Probador propio, análisis estático, validación de pruebas y un ejecutor. Un tipo nuevo es una entrada en `kinds.py` más sus reglas, habilidad y probador.
+
+- **«Que VACORE lo decida»** llama primero al **Arquitecto de solución** (rol `solucion`): elige web, Python o Node.js con razones, alternativas descartadas, estructura prevista y límites. Esa decisión se muestra en el punto de control de la especificación y viaja en `spec.decision`. Si lo pedido no se puede verificar (móvil nativo, base de datos, servidor, paquetes externos), elige lo más cercano y lo dice en «Límites».
+- **Node.js** (`vacore/noderun.py`, `noderunner.js`): `main.js` + módulos CommonJS, solo módulos integrados, pruebas con `node:test` en `tests/<nombre>.test.js` cuyo nombre empieza por el id del criterio (`test('C1 …')`). Mismas puertas, copia temporal, tiempo máximo y autorización que Python.
+- La autorización de ejecutar código es obligatoria para todo lo que no sea web, también con «Que VACORE lo decida».
+
+### Programas de Python
 
 En el proceso completo, «Tipo de proyecto → Programa de Python» cambia la pila y la verificación:
 - **Roles y habilidades:** las mismas etapas, con reglas de Python (`main.py` en la raíz, solo biblioteca estándar, lógica en módulos importables) y la habilidad `python-programa` en lugar de las web. El plan debe incluir `main.py`.

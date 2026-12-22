@@ -131,13 +131,13 @@ Ninguna fila está marcada como implementada sin evidencia. La columna "Evidenci
 
 ## 9. Puntuación según la sección 26
 
-Puntuación de **0 a 100**, asignada solo a lo verificado. En 0.1.0 era 16; en 0.2.0, 23; en 0.3.0, 26; en 0.4.0, 44.
+Puntuación de **0 a 100**, asignada solo a lo verificado. En 0.1.0 era 16; en 0.2.0, 23; en 0.3.0, 26; en 0.4.0, 45.
 
 | Área | Máximo | Asignado | Motivo |
 |---|---|---|---|
 | IDE y experiencia de desarrollo | 10 | 4 | Tres paneles, proyecto nuevo, vista previa con consola, diff; sigue sin Monaco ni terminal (antes 2) |
 | Inteligencia artificial multimodelo | 10 | 5 | Ollama, OpenAI, Claude y seis proveedores más con router y respaldo; todos los remotos sin probar con claves reales (antes 3) |
-| Ingeniería autónoma | 15 | 7 | Proceso por etapas con verificación real: en el navegador (apps web) o ejecutando el programa y sus pruebas (programas de Python, con análisis previo y autorización); Corrector y reversión; sin servidores, bases de datos ni paquetes externos, y probado con modelos reales solo en apps web (antes 2) |
+| Ingeniería autónoma | 15 | 8 | Proceso por etapas con verificación real: en el navegador (apps web) o ejecutando el programa y sus pruebas (programas de Python y Node.js, con análisis previo y autorización), arquitecto de solución que elige el tipo y razona la decisión; Corrector y reversión; sin servidores, bases de datos ni paquetes externos, y probado con modelos reales solo en apps web (antes 2) |
 | Arquitectura multiagente | 10 | 3 | Ocho roles con contratos y puertas, de uno en uno; sin paralelismo, memoria por agente ni medición de calidad (antes 0) |
 | Tutor inteligente | 15 | 7 | Lección estructurada, tres niveles, explicar selección, ejercicios hechos con el código real (corrección por código, progreso por concepto y repaso espaciado); sin modelo del alumno más allá de aciertos por concepto, sin ejercicios de escribir código (antes 4) |
 | Academia y evaluación | 10 | 3 | Ruta de aprendizaje con estado por concepto, examen de 10 preguntas que no revela nada hasta terminar y se aprueba con 70 %, constancia interna imprimible con código; sin cursos de autor, sin identidad verificada, sin probar con un modelo real |
@@ -146,6 +146,6 @@ Puntuación de **0 a 100**, asignada solo a lo verificado. En 0.1.0 era 16; en 0
 | Integraciones | 5 | 2 | Extensión de VS Code que muestra el Studio en el editor y agentes externos (Claude Code verificado contra su ayuda; Codex, Gemini CLI, Aider y OpenCode con parámetros por plantilla sin verificar) que trabajan en una copia y devuelven cambios para revisar; sin probar en un VS Code real ni con un agente real |
 | Operación local y cloud | 5 | 1 | Solo local |
 | Rendimiento y estabilidad | 5 | 2 | Pruebas unitarias y recorrido completo en navegador; sin medición de rendimiento (antes 1) |
-| **Total** | **100** | **44** | |
+| **Total** | **100** | **45** | |
 
 La puntuación es subjetiva en parte, pero cada cifra tiene su motivo en la tabla anterior. Ninguna subida se basa en pruebas con un modelo real ni con claves reales.

@@ -65,7 +65,7 @@
       <div><label for="model">Modelo</label><div class="row"><select id="model"><option value="">Detectar modelos</option></select><button id="detect" class="iconbtn" title="Detectar modelos">↻</button></div></div>
       <div id="autonomyBox" hidden><label for="autonomy">Autonomía</label>
         <select id="autonomy"><option value="puntos" selected>Con puntos de control</option><option value="pasos">Paso a paso</option><option value="auto">Autónomo</option></select></div>
-      <div id="kindField" hidden><label for="kind">Tipo de proyecto</label><select id="kind"><option value="web" selected>Página o app web</option><option value="python">Programa de Python</option></select></div>
+      <div id="kindField" hidden><label for="kind">Tipo de proyecto</label><select id="kind"><option value="web" selected>Página o app web</option><option value="auto">Que VACORE lo decida (arquitecto de solución)</option><option value="python">Programa de Python</option><option value="node">Programa de Node.js</option></select></div>
       <div><label for="tutorLevel">Tutor</label>
         <select id="tutorLevel"><option value="observacion">Observación</option><option value="explicacion" selected>Explicación</option><option value="guiado">Guiado (pistas)</option></select></div>
     </div>
@@ -80,7 +80,7 @@
         <label class="inline">Prioridad <select id="priority"><option value="ahorro">Ahorro (el más barato que alcance)</option><option value="calidad">Calidad (el más fuerte primero)</option></select></label></div>
       <div id="autoProviders" class="auto-list"></div>
     </div>
-    <label class="check" id="runCodeLabel" hidden><input id="runCode" type="checkbox"> <span>Autorizo que VACORE ejecute en mi equipo el programa Python que genere y sus pruebas (en una copia temporal, con entorno limpio y tiempo máximo; no es una caja aislada: el código usa mis permisos). Solo se ejecuta si el análisis no encuentra nada peligroso.</span></label>
+    <label class="check" id="runCodeLabel" hidden><input id="runCode" type="checkbox"> <span>Autorizo que VACORE ejecute en mi equipo el programa que genere (Python o Node.js) y sus pruebas (en una copia temporal, con entorno limpio y tiempo máximo; no es una caja aislada: el código usa mis permisos). Solo se ejecuta si el análisis no encuentra nada peligroso.</span></label>
     <label class="check" id="wholeLabel"><input id="whole" type="checkbox" checked> <span>Consultar todo el proyecto: VACORE lee un mapa de todos los archivos y envía los más relacionados con tu pregunta (en Tutor, Arquitectura, Revisión, Diagnóstico e Ingeniería). Los archivos que parecen tener claves nunca se envían.</span></label>
     <label class="check" id="remoteLabel" hidden><input id="consent" type="checkbox"> <span id="consentText"></span></label>
   </section>
