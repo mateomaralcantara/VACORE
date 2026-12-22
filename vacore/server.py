@@ -1,6 +1,6 @@
 """Local single-user HTTP server. No shell or arbitrary process execution."""
 from __future__ import annotations
-import argparse, json, os, re, secrets, sys, webbrowser, threading
+import argparse, html, json, os, re, secrets, sys, webbrowser, threading
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit, parse_qs, unquote
@@ -41,6 +41,15 @@ window.addEventListener('message',function(e){var d=e.data;if(e.source!==parent|
 runTest(d.test).then(function(r){try{parent.postMessage({vacorePreview:true,kind:'test',result:r},'*');}catch(_){}});});})();</script>'''
 EMPTY_PREVIEW='<!doctype html><meta charset="utf-8"><body style="font:15px system-ui;color:#555;padding:24px">{}</body>'
 
+
+def no_index_message(root):
+    """Texto del panel Resultado cuando no hay index.html: distingue un proyecto vacío de uno que no es una página web."""
+    try: files=Workspace(root).tree()['files']
+    except (VacoreError,OSError): files=[]
+    if not files: return 'Este proyecto está vacío: todavía no tiene archivos.'
+    kinds=sorted({os.path.splitext(f['path'])[1].lstrip('.').lower() for f in files if os.path.splitext(f['path'])[1]})[:5]
+    return html.escape(f"Este proyecto tiene {len(files)} archivo(s) ({', '.join(kinds) or 'sin extensión'}) pero no es una página web: no tiene index.html, así que no hay vista previa. VACORE sí puede leerlo, explicarlo y modificarlo; para ejecutarlo hazlo tú (por ejemplo con su archivo INICIAR o con python).")
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self,fmt,*args): pass  # Never log URLs or request bodies containing paths/code.
     def send(self,status,body,ctype='application/json; charset=utf-8'):
@@ -67,7 +76,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             f=Workspace(p['root']).read(rel)
         except (VacoreError,OSError):
-            message='Este proyecto todavía no tiene index.html.' if rel=='index.html' else 'Archivo no disponible en la vista previa: '+rel
+            message=no_index_message(p['root']) if rel=='index.html' else 'Archivo no disponible en la vista previa: '+rel
             return self.send_preview(404,EMPTY_PREVIEW.format(message).encode(),'text/html; charset=utf-8')
         ext=os.path.splitext(rel)[1].casefold(); ctype=PREVIEW_TYPES.get(ext,'text/plain; charset=utf-8'); body=f['content']
         if ext in ('.html','.htm'):

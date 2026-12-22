@@ -27,3 +27,11 @@ class EmbedTests(unittest.TestCase):
         self.assertTrue(re.search(r'<meta\s+name="vacore-token"\s+content="[0-9a-f]{64}"', body))
 
 if __name__ == '__main__': unittest.main()
+
+class NoIndexMessageTests(unittest.TestCase):
+    def test_empty_versus_not_a_web_page(self):
+        from vacore.server import no_index_message
+        with tempfile.TemporaryDirectory() as d:
+            self.assertIn('vacío', no_index_message(d))
+            (Path(d) / 'engine.py').write_text('x'); (Path(d) / 'INICIAR.cmd').write_text('x')
+            m = no_index_message(d); self.assertIn('no es una página web', m); self.assertIn('2 archivo(s)', m); self.assertNotIn('vacío', m)
