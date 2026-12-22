@@ -9,6 +9,7 @@ from .engine import Engine, models
 from .pipeline import Pipeline
 from .practice import Practice
 from . import inventory
+from .extagents import ExternalAgents
 from . import prompts
 from . import __version__, envfile
 ROOT=Path(__file__).resolve().parent.parent
@@ -44,7 +45,10 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self,fmt,*args): pass  # Never log URLs or request bodies containing paths/code.
     def send(self,status,body,ctype='application/json; charset=utf-8'):
         if not isinstance(body,bytes): body=json.dumps(body,ensure_ascii=False).encode('utf-8')
-        self.send_response(status); self.send_header('Content-Type',ctype); self.send_header('Content-Length',str(len(body))); self.send_header('Cache-Control','no-store'); self.send_header('X-Content-Type-Options','nosniff'); self.send_header('X-Frame-Options','DENY'); self.send_header('Referrer-Policy','no-referrer'); self.send_header('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; frame-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"); self.end_headers(); self.wfile.write(body)
+        self.send_response(status); self.send_header('Content-Type',ctype); self.send_header('Content-Length',str(len(body))); self.send_header('Cache-Control','no-store'); self.send_header('X-Content-Type-Options','nosniff'); self.send_header('Referrer-Policy','no-referrer')
+        embed=getattr(self.server,'embed',False)      # opt-in (--embed): only the VS Code webview may frame the Studio; everything else stays denied
+        if not embed: self.send_header('X-Frame-Options','DENY')
+        self.send_header('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; frame-src 'self'; frame-ancestors "+('vscode-webview:' if embed else "'none'")+"; base-uri 'none'; form-action 'none'"); self.end_headers(); self.wfile.write(body)
     def send_preview(self,status,body,ctype):
         # Generated code runs in a sandboxed iframe: no network, no forms, framed only by the studio.
         origin=f'http://127.0.0.1:{self.server.server_port}'
@@ -82,7 +86,7 @@ class Handler(BaseHTTPRequestHandler):
     def dispatch(self,method):
         host=f'127.0.0.1:{self.server.server_port}'
         if self.headers.get('Host')!=host: return self.send(403,{'error':'Host no autorizado.'})
-        u=urlsplit(self.path); path=u.path; q=parse_qs(u.query); s=self.server.store; e=self.server.engine; pl=self.server.pipeline; pr=self.server.practice
+        u=urlsplit(self.path); path=u.path; q=parse_qs(u.query); s=self.server.store; e=self.server.engine; pl=self.server.pipeline; pr=self.server.practice; xa=self.server.extagents
         if method=='GET' and path in ('/','/app.js','/style.css'):
             name={'/':'index.html','/app.js':'app.js','/style.css':'style.css'}[path]; data=(WEB/name).read_text(encoding='utf-8')
             if path=='/': data=data.replace('__VACORE_TOKEN__',self.server.token).replace('__VACORE_PREVIEW__',self.server.preview_key)
@@ -93,6 +97,7 @@ class Handler(BaseHTTPRequestHandler):
         b=self.body() if method=='POST' else {}; parts=path.strip('/').split('/')
         if path=='/api/health' and method=='GET': return self.send(200,{'ready':True,'version':__version__,'local_only':True,'projects_dir':str(projects_dir())})
         if path=='/api/catalog' and method=='GET': return self.send(200,{'modes':MODES,'skills':SKILLS,'agents':prompts.catalog(),'tools':['workspace.read','workspace.tree','stage.diff','stage.apply','stage.rollback','syntax.check','preview.sandbox'],'max_concurrent':1})
+        if path=='/api/agents' and method=='GET': return self.send(200,xa.available())
         if path=='/api/inventory' and method=='POST': return self.send(200,inventory.scan(b.get('path'),b.get('depth',2)))
         if path=='/api/models' and method=='GET': return self.send(200,models())
         if path=='/api/projects/new' and method=='POST': return self.send(201,s.create_project(b.get('name','')))
@@ -110,6 +115,7 @@ class Handler(BaseHTTPRequestHandler):
             if action=='pipelines' and method=='POST': return self.send(202,{'id':pl.start(pid,b)})
             if action=='practice' and method=='GET': return self.send(200,pr.overview(pid))
             if action=='practice' and method=='POST': return self.send(201,{'id':pr.generate(pid,b)})
+            if action=='agent' and method=='POST': return self.send(202,{'id':xa.start(pid,b)})
             if action=='course' and method=='GET': return self.send(200,pr.course(pid))
             if action=='memory' and method=='GET': return self.send(200,s.memory(pid))
             if action=='memory' and method=='POST': return self.send(201,{'id':s.add_memory(pid,b['note'])})
@@ -169,16 +175,16 @@ class Server(ThreadingHTTPServer):
     def handle_error(self,request,client_address):
         if isinstance(sys.exc_info()[1],ConnectionError): return  # Client left; nothing to report.
         super().handle_error(request,client_address)
-    def __init__(self,port,store):
-        super().__init__(('127.0.0.1',port),Handler); self.store=store; self.engine=Engine(store); self.pipeline=Pipeline(self.engine); self.pipeline.recover(); self.practice=Practice(self.engine); self.token=secrets.token_hex(32); self.preview_key=secrets.token_hex(16)
+    def __init__(self,port,store,embed=False):
+        super().__init__(('127.0.0.1',port),Handler); self.embed=embed; self.store=store; self.engine=Engine(store); self.pipeline=Pipeline(self.engine); self.pipeline.recover(); self.practice=Practice(self.engine); self.extagents=ExternalAgents(self.engine); self.token=secrets.token_hex(32); self.preview_key=secrets.token_hex(16)
 
 def main():
-    parser=argparse.ArgumentParser(description='VACORE OS local'); parser.add_argument('--port',type=int,default=3015); parser.add_argument('--no-browser',action='store_true'); parser.add_argument('--check',action='store_true',help='Diagnóstico de proveedores y salir'); parser.add_argument('--live',action='store_true',help='Con --check, probar las claves en la red (sin consumir tokens)'); parser.add_argument('--models',action='store_true',help='Como --check --live, y lista los IDs de modelo de cada proveedor'); parser.add_argument('--data',default=str(ROOT/'.vacore'/'state.sqlite3')); args=parser.parse_args()
+    parser=argparse.ArgumentParser(description='VACORE OS local'); parser.add_argument('--port',type=int,default=3015); parser.add_argument('--no-browser',action='store_true'); parser.add_argument('--embed',action='store_true',help='Permite que la extensión de VS Code muestre el Studio dentro del editor');  parser.add_argument('--check',action='store_true',help='Diagnóstico de proveedores y salir'); parser.add_argument('--live',action='store_true',help='Con --check, probar las claves en la red (sin consumir tokens)'); parser.add_argument('--models',action='store_true',help='Como --check --live, y lista los IDs de modelo de cada proveedor'); parser.add_argument('--data',default=str(ROOT/'.vacore'/'state.sqlite3')); args=parser.parse_args()
     for line in envfile.describe(envfile.load(ROOT/'.env')): print(line,flush=True)
     if args.check or args.models:
         from . import doctor
         print(doctor.report(live=args.live or args.models,listing=args.models),flush=True); return 0
-    try: server=Server(args.port,Store(args.data))
+    try: server=Server(args.port,Store(args.data),embed=args.embed)
     except OSError as e: print('No se pudo iniciar:',e,file=sys.stderr); return 1
     url=f'http://127.0.0.1:{server.server_port}'
     print(f'VACORE OS {__version__}\n{url}\nSolo acceso local. Ctrl+C para cerrar.',flush=True)

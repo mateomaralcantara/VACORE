@@ -42,6 +42,7 @@ function setView(name) {
   document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x.dataset.view === name));
   if (name === 'memory') safe(loadMemory)();
   if (name === 'practice') safe(loadPractice)();
+  if (name === 'agents') safe(loadAgents)();
   if (name === 'inventory' && !$('invPath').value) $('invPath').value = localStorage.getItem('vacoreInvPath') || '';
   if (name === 'history') safe(loadHistory)();
 }
@@ -810,4 +811,23 @@ $('invScan').onclick = safe(async () => {
       tr.append(name, el('td', (p.stack.join(', ') || '—') + (p.git ? ' · git' : '')), el('td', `${p.last} (hace ${p.age_days} d)`), el('td', code), adv, act); rows.append(tr);
     }
   } finally { $('invScan').disabled = false; }
+});
+
+// ---------- external coding agents ----------
+async function loadAgents() {
+  const list = $('agentList'); list.replaceChildren(); state.agents = await api('agents');
+  if (!state.agent || !state.agents.some(a => a.id === state.agent && a.installed)) state.agent = (state.agents.find(a => a.installed) || {}).id || null;
+  for (const a of state.agents) {
+    const b = el('button', a.label + (a.installed ? '' : ' (no instalado)') + (a.installed && !a.verified ? ' · sin verificar' : ''), a.id === state.agent ? 'primary' : 'secondary'); b.disabled = !a.installed;
+    b.onclick = () => { state.agent = a.id; loadAgents(); }; list.append(b);
+  }
+  if (!state.agent) $('agentStatus').textContent = 'No encuentro ningún agente instalado. Instala uno (por ejemplo Claude Code) y recarga.';
+}
+$('agentRun').onclick = safe(async () => {
+  requireProject();
+  if (!state.agent) throw Error('No hay un agente instalado para usar.');
+  if (!$('agentTask').value.trim()) throw Error('Escribe la tarea para el agente.');
+  if (!$('agentConsent').checked) throw Error('Marca la casilla de autorización.');
+  const r = await api(url('agent'), {agent: state.agent, objective: $('agentTask').value, consent: true});
+  setView('studio'); await showRun(r.id); notice('El agente está trabajando en una copia. Aquí verás sus cambios para revisarlos.');
 });

@@ -188,8 +188,8 @@ class Store:
     def cancel(self,id):
         with self.db() as c: c.execute("UPDATE runs SET cancel=1,updated=? WHERE id=? AND status IN ('queued','running')",(now(),id))
     def cancelled(self,id): return bool(self.one('SELECT cancel FROM runs WHERE id=?',(id,))['cancel'])
-    def stage(self,id,w,proposals,expected=None):
-        if not isinstance(proposals,list) or len(proposals)>MAX_CHANGES: raise VacoreError('Máximo seis cambios por ejecución.')
+    def stage(self,id,w,proposals,expected=None,limit=MAX_CHANGES):
+        if not isinstance(proposals,list) or len(proposals)>limit: raise VacoreError(f'Máximo {limit} cambios por ejecución.')
         seen=set(); rows=[]
         for change in proposals:
             rel=change.get('path'); text=change.get('content')

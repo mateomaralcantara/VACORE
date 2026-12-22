@@ -24,3 +24,8 @@ Reglas para no inflar la cuenta:
 ## Inventario de proyectos (0.4.x)
 
 Pestaña **Inventario**: recorre una carpeta (hasta 2 niveles), detecta proyectos por sus archivos marcadores y aconseja **Conservar / Revisar / Archivar** según fecha de la última modificación, cantidad de código, pruebas y copias (mismo nombre con sufijos como `-copy` o `-master`, o mismo repositorio remoto). No usa modelos ni gasta créditos, solo lee nombres, tamaños y fechas, y no borra ni mueve nada. Desde allí se abre cualquier proyecto en VACORE con un clic.
+
+## VS Code y agentes externos (0.4.x)
+
+- **Extensión de VS Code** (`vscode-extension/`): arranca el servidor con `--embed`, añade la carpeta abierta como proyecto y muestra el Studio en un panel del editor. Sin compilación; se empaqueta con `vsce`. Pendiente: probarla en un VS Code real, enviar la selección del editor al Tutor, y un cliente propio en lugar del iframe.
+- **Agentes externos** (pestaña Agentes, `vacore/extagents.py`): Claude Code, Codex CLI, Gemini CLI, Aider y OpenCode como motor, con la sesión del propio usuario (sin gastar las claves de VACORE). Trabajan en una copia temporal y sus cambios llegan como cambios pendientes de revisión. VACORE aporta lo que ellos no tienen: copia segura, revisión, proceso con pruebas, Corrector y Academia. Pendiente: verificar los parámetros de Codex, Gemini, Aider y OpenCode con cada programa instalado; usarlos dentro del proceso completo (como Constructor y Corrector).

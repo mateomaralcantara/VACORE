@@ -131,7 +131,7 @@ Ninguna fila está marcada como implementada sin evidencia. La columna "Evidenci
 
 ## 9. Puntuación según la sección 26
 
-Puntuación de **0 a 100**, asignada solo a lo verificado. En 0.1.0 era 16; en 0.2.0, 23; en 0.3.0, 26; en 0.4.0, 40.
+Puntuación de **0 a 100**, asignada solo a lo verificado. En 0.1.0 era 16; en 0.2.0, 23; en 0.3.0, 26; en 0.4.0, 42.
 
 | Área | Máximo | Asignado | Motivo |
 |---|---|---|---|
@@ -143,9 +143,9 @@ Puntuación de **0 a 100**, asignada solo a lo verificado. En 0.1.0 era 16; en 0
 | Academia y evaluación | 10 | 3 | Ruta de aprendizaje con estado por concepto, examen de 10 preguntas que no revela nada hasta terminar y se aprueba con 70 %, constancia interna imprimible con código; sin cursos de autor, sin identidad verificada, sin probar con un modelo real |
 | Seguridad | 10 | 6 | Lo anterior más vista previa aislada sin red y clave separada, con pruebas (antes 5) |
 | Control de costos | 5 | 4 | Bloqueo de pago, lista permitida por ejecución, conteo de tokens, tope de llamadas y de tokens por proceso (antes 1) |
-| Integraciones | 5 | 0 | No existen |
+| Integraciones | 5 | 2 | Extensión de VS Code que muestra el Studio en el editor y agentes externos (Claude Code verificado contra su ayuda; Codex, Gemini CLI, Aider y OpenCode con parámetros por plantilla sin verificar) que trabajan en una copia y devuelven cambios para revisar; sin probar en un VS Code real ni con un agente real |
 | Operación local y cloud | 5 | 1 | Solo local |
 | Rendimiento y estabilidad | 5 | 2 | Pruebas unitarias y recorrido completo en navegador; sin medición de rendimiento (antes 1) |
-| **Total** | **100** | **40** | |
+| **Total** | **100** | **42** | |
 
 La puntuación es subjetiva en parte, pero cada cifra tiene su motivo en la tabla anterior. Ninguna subida se basa en pruebas con un modelo real ni con claves reales.

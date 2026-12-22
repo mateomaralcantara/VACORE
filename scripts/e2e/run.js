@@ -191,6 +191,16 @@ require('fs').mkdirSync(out, { recursive: true });
   }
   await page.waitForFunction(() => document.querySelector('#courseSummary').textContent.includes('conceptos'));
   step('Academy: exam hides answers until finished, graded by code, internal certificate, learning path');
+  // External agent: works on a copy, its changes arrive as pending changes for review.
+  await page.click('.tab[data-view="agents"]');
+  await page.waitForSelector('#agentList button:not([disabled])');
+  await page.fill('#agentTask', 'Añade un comentario al final de app.js');
+  await page.check('#agentConsent');
+  await page.click('#agentRun');
+  await page.waitForFunction(() => [...document.querySelectorAll('#changes .change-row')].some(r => /app\.js/.test(r.textContent) && !/aplicado/.test(r.textContent)), null, {timeout: 30000});
+  const agentChange = await page.$$eval('#changes .change-row', r => r.map(x => x.textContent).join(' '));
+  if (!/app\.js/.test(agentChange)) throw Error('the agent change did not arrive for review: ' + agentChange);
+  step('External agent: ran on a copy, change staged for review');
   // Inventory: scans a folder of projects, no model involved.
   await page.click('.tab[data-view="inventory"]');
   await page.fill('#invPath', require('path').dirname(projectPath));

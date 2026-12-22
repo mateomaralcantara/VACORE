@@ -106,5 +106,14 @@ server.engine = Engine(server.store, fake, lambda: MODELS)
 server.pipeline = Pipeline(server.engine)
 from vacore.practice import Practice
 server.practice = Practice(server.engine)
+# Agente externo de mentira: un script que añade un comentario a app.js dentro de la copia.
+import stat, sys as _sys, tempfile as _tf
+from vacore import extagents
+from vacore.extagents import ExternalAgents
+_fake = os.path.join(_tf.mkdtemp(prefix='vacore-e2e-agent-'), 'claude-falso')
+open(_fake, 'w').write('#!' + _sys.executable + '\nimport sys\nopen("app.js", "a", encoding="utf-8").write("// comentario del agente externo\\n")\nprint("Listo: añadí un comentario.")\n')
+os.chmod(_fake, os.stat(_fake).st_mode | stat.S_IEXEC)
+extagents.AGENTS['claude']['bin'] = _fake
+server.extagents = ExternalAgents(server.engine)
 print('ready', flush=True)
 server.serve_forever()

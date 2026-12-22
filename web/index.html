@@ -16,6 +16,7 @@
     <button class="tab active" data-view="studio">Estudio</button>
     <button class="tab" data-view="history">Historial</button>
     <button class="tab" data-view="practice">Práctica</button>
+    <button class="tab" data-view="agents">Agentes</button>
     <button class="tab" data-view="inventory">Inventario</button>
     <button class="tab" data-view="memory">Memoria</button>
     <button class="tab" data-view="settings">Configuración</button>
@@ -153,6 +154,17 @@
 <section id="memory" class="view">
   <div class="section-title"><div><h1>Memoria del proyecto</h1><p class="muted">Notas que puedes incluir como contexto: decisiones, convenciones, errores resueltos.</p></div></div>
   <div class="panel padded"><label for="note">Nueva nota</label><textarea id="note" rows="4"></textarea><div class="toolbar"><button id="saveNote" class="primary">Guardar nota</button><label class="check"><input id="includeMemory" type="checkbox"> Incluir las últimas notas en cada encargo</label></div><div id="notes"></div></div>
+</section>
+
+<section id="agents" class="view">
+  <div class="section-title"><div><h1>Agentes de programación</h1><p class="muted">Usa Claude Code, Codex, Gemini CLI, Aider u OpenCode como motor, con tu propia sesión (no gasta las claves de VACORE). El agente trabaja en una <strong>copia</strong> de tu proyecto; lo que cambie llega a Estudio como cambios pendientes para que los revises y aceptes. Nada se aplica solo ni se borra.</p></div></div>
+  <div class="panel padded">
+    <div id="agentList" class="toolbar tight"></div>
+    <label for="agentTask">Tarea para el agente</label>
+    <textarea id="agentTask" rows="4" maxlength="6000" placeholder="Ej.: Añade validación al formulario y un botón para exportar a CSV."></textarea>
+    <label><input type="checkbox" id="agentConsent"> Autorizo que el agente elegido envíe una copia de este proyecto a su proveedor con mi sesión.</label>
+    <div class="toolbar tight"><button id="agentRun" class="primary">Ejecutar en una copia</button><span id="agentStatus" class="muted"></span></div>
+  </div>
 </section>
 
 <section id="inventory" class="view">
