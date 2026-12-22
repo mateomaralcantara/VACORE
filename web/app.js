@@ -831,3 +831,24 @@ $('agentRun').onclick = safe(async () => {
   const r = await api(url('agent'), {agent: state.agent, objective: $('agentTask').value, consent: true});
   setView('studio'); await showRun(r.id); notice('El agente está trabajando en una copia. Aquí verás sus cambios para revisarlos.');
 });
+
+// ---------- VS Code bridge ----------
+// Solo el panel de VS Code (que embebe el Studio con --embed) puede mandar «explain». Todo lo demás se ignora.
+const samePath = (a, b) => a.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase() === b.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+async function hostExplain(d) {
+  if (!d || d.vacore !== 'explain' || typeof d.root !== 'string' || typeof d.path !== 'string' || typeof d.text !== 'string' || !d.text.trim()) return;
+  if (d.text.length > 8000) throw Error('Selecciona un fragmento más corto (máximo 8000 caracteres).');
+  await loadProjects();
+  const p = state.projects.find(x => samePath(x.root, d.root));
+  if (!p) throw Error('La carpeta abierta en VS Code no está como proyecto en VACORE.');
+  if (state.pid !== p.id) await selectProject(p.id);
+  setView('studio'); await openFile(d.path);
+  if (!state.file || state.file.path !== d.path) throw Error('No pude abrir ' + d.path + ' en VACORE.');
+  const q = ($('question').value || '').trim() || (typeof d.question === 'string' && d.question.trim()) || 'Explícame este código paso a paso.';
+  await startRun('tutor', q, {files: [d.path], selection: {path: d.path, text: d.text}});
+}
+window.vacoreHostExplain = hostExplain;      // también lo usa la prueba de navegador
+window.addEventListener('message', safe(async e => {
+  if (window.parent === window || e.source !== window.parent || !String(e.origin).startsWith('vscode-webview://')) return;
+  await hostExplain(e.data);
+}));

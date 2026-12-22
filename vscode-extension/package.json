@@ -2,27 +2,72 @@
   "name": "vacore-vscode",
   "displayName": "VACORE",
   "description": "VACORE Studio dentro de VS Code: proceso completo con pruebas en el navegador, Corrector, Tutor y Academia, sobre tu carpeta abierta.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publisher": "vacore",
   "license": "MIT",
-  "engines": { "vscode": "^1.85.0" },
-  "categories": ["Education", "Other"],
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Education",
+    "Other"
+  ],
   "main": "./extension.js",
-  "activationEvents": ["onStartupFinished"],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
   "contributes": {
     "commands": [
-      { "command": "vacore.open", "title": "VACORE: Abrir Studio" },
-      { "command": "vacore.openExternal", "title": "VACORE: Abrir en el navegador" },
-      { "command": "vacore.stop", "title": "VACORE: Detener el servidor" }
+      {
+        "command": "vacore.open",
+        "title": "VACORE: Abrir Studio"
+      },
+      {
+        "command": "vacore.explainSelection",
+        "title": "VACORE: Explicar con el Tutor"
+      },
+      {
+        "command": "vacore.openExternal",
+        "title": "VACORE: Abrir en el navegador"
+      },
+      {
+        "command": "vacore.stop",
+        "title": "VACORE: Detener el servidor"
+      }
     ],
     "configuration": {
       "title": "VACORE",
       "properties": {
-        "vacore.repoPath": { "type": "string", "default": "", "description": "Carpeta de VACORE (la que contiene start.py), por ejemplo C:\\Users\\martin\\Desktop\\VSC\\vacore." },
-        "vacore.pythonPath": { "type": "string", "default": "", "description": "Python a usar. Vacío: .venv de VACORE si existe; si no, python." },
-        "vacore.dataPath": { "type": "string", "default": "", "description": "Base de datos de VACORE (state.sqlite3). Vacío: la de la carpeta de VACORE. Pon aquí la antigua para conservar tus proyectos." },
-        "vacore.port": { "type": "number", "default": 3015, "description": "Puerto local del servidor." }
+        "vacore.repoPath": {
+          "type": "string",
+          "default": "",
+          "description": "Carpeta de VACORE (la que contiene start.py), por ejemplo C:\\Users\\martin\\Desktop\\VSC\\vacore."
+        },
+        "vacore.pythonPath": {
+          "type": "string",
+          "default": "",
+          "description": "Python a usar. Vacío: .venv de VACORE si existe; si no, python."
+        },
+        "vacore.dataPath": {
+          "type": "string",
+          "default": "",
+          "description": "Base de datos de VACORE (state.sqlite3). Vacío: la de la carpeta de VACORE. Pon aquí la antigua para conservar tus proyectos."
+        },
+        "vacore.port": {
+          "type": "number",
+          "default": 3015,
+          "description": "Puerto local del servidor."
+        }
       }
+    },
+    "menus": {
+      "editor/context": [
+        {
+          "command": "vacore.explainSelection",
+          "group": "navigation@100",
+          "when": "editorTextFocus"
+        }
+      ]
     }
   }
 }

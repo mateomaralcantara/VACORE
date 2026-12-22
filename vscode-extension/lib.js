@@ -25,12 +25,32 @@ function validPort(p) { return Number.isInteger(p) && p >= 1024 && p <= 65535; }
 
 function projectName(folder) { return String(folder).replace(/[\\/]+$/, '').split(/[\\/]/).pop() || 'proyecto'; }
 
-function webviewHtml(port, nonce) {
-  const url = `http://127.0.0.1:${port}/`;
-  return `<!doctype html><html><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src ${url.slice(0, -1)}; style-src 'nonce-${nonce}';">
-<style nonce="${nonce}">html,body,iframe{margin:0;padding:0;width:100%;height:100%;border:0;overflow:hidden;background:#0b1118}</style></head>
-<body><iframe src="${url}" title="VACORE Studio"></iframe></body></html>`;
+const MAX_SELECTION = 8000;
+
+// Mensaje que la extensión entrega al Studio cuando eliges «Explicar con VACORE». Valida antes de enviarlo.
+function explainMessage({ root, relPath, text, question }) {
+  const rel = String(relPath || '').replace(/\\/g, '/');
+  if (!rel || rel.startsWith('/') || /^[a-zA-Z]:/.test(rel) || rel.split('/').includes('..')) throw new Error('Ese archivo no está dentro de la carpeta abierta como proyecto.');
+  const t = String(text || '');
+  if (!t.trim()) throw new Error('No hay código para explicar.');
+  if (t.length > MAX_SELECTION) throw new Error(`Selecciona un fragmento más corto (máximo ${MAX_SELECTION} caracteres).`);
+  return { vacore: 'explain', root: String(root), path: rel, text: t, question: String(question || '').slice(0, 500) };
 }
 
-module.exports = { extractToken, pythonFor, serverArgs, validPort, projectName, webviewHtml };
+function webviewHtml(port, nonce) {
+  const origin = `http://127.0.0.1:${port}`;
+  return `<!doctype html><html><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src ${origin}; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}';">
+<style nonce="${nonce}">html,body,iframe{margin:0;padding:0;width:100%;height:100%;border:0;overflow:hidden;background:#0b1118}</style></head>
+<body><iframe id="studio" src="${origin}/" title="VACORE Studio"></iframe>
+<script nonce="${nonce}">
+const vscode = acquireVsCodeApi(), frame = document.getElementById('studio');
+frame.addEventListener('load', () => vscode.postMessage({ type: 'loaded' }));
+window.addEventListener('message', e => {            // solo lo que manda la extensión; lo que venga del propio Studio se ignora
+  if (e.source === frame.contentWindow || !e.data || e.data.vacore !== 'explain') return;
+  frame.contentWindow.postMessage(e.data, '${origin}');
+});
+</script></body></html>`;
+}
+
+module.exports = { extractToken, pythonFor, serverArgs, validPort, projectName, webviewHtml, explainMessage, MAX_SELECTION };

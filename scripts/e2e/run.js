@@ -191,6 +191,13 @@ require('fs').mkdirSync(out, { recursive: true });
   }
   await page.waitForFunction(() => document.querySelector('#courseSummary').textContent.includes('conceptos'));
   step('Academy: exam hides answers until finished, graded by code, internal certificate, learning path');
+  // VS Code bridge: the same handler the editor panel triggers when you pick "Explicar con el Tutor".
+  await page.click('.tab[data-view="studio"]');
+  await page.evaluate(() => { document.getElementById('lesson').textContent = ''; });
+  await page.evaluate(([root]) => window.vacoreHostExplain({vacore: 'explain', root, path: 'app.js', text: 'const marcaVSCode = 1;'}), [projectPath]);
+  await page.waitForFunction(() => document.getElementById('lesson').textContent.includes('const marcaVSCode'));
+  if (await page.evaluate(() => { let bad = false; try { window.dispatchEvent(new MessageEvent('message', {data: {vacore: 'explain', root: 'x', path: 'a.js', text: 'y'}, origin: 'http://evil.example'})); } catch (e) { bad = true; } return bad; })) throw Error('unexpected throw');
+  step('VS Code bridge: selection from the editor opened in the Tutor');
   // External agent: works on a copy, its changes arrive as pending changes for review.
   await page.click('.tab[data-view="agents"]');
   await page.waitForSelector('#agentList button:not([disabled])');

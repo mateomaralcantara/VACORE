@@ -25,5 +25,15 @@ test('puertos y nombres', () => {
 });
 test('la página del webview solo puede incrustar el servidor local y no ejecuta scripts propios', () => {
   const h = lib.webviewHtml(3015, 'abc');
-  assert.match(h, /frame-src http:\/\/127\.0\.0\.1:3015;/); assert.match(h, /default-src 'none'/); assert.doesNotMatch(h, /<script/);
+  assert.match(h, /frame-src http:\/\/127\.0\.0\.1:3015;/); assert.match(h, /default-src 'none'/); assert.match(h, /script-src 'nonce-abc'/);
+  assert.strictEqual((h.match(/<script/g) || []).length, 1); assert.match(h, /postMessage\(e\.data, 'http:\/\/127\.0\.0\.1:3015'\)/);   // solo al servidor local, nunca a '*'
+});
+
+test('el mensaje de «Explicar con VACORE» se valida antes de enviarse', () => {
+  const ok = lib.explainMessage({ root: 'C:\\p', relPath: 'src\\app.js', text: 'let a=1;' });
+  assert.deepStrictEqual([ok.vacore, ok.path, ok.text], ['explain', 'src/app.js', 'let a=1;']);
+  for (const bad of ['../fuera.js', '/abs.js', 'C:\\x.js', 'a/../../b.js', '']) assert.throws(() => lib.explainMessage({ root: 'r', relPath: bad, text: 'x' }), /carpeta abierta/);
+  assert.throws(() => lib.explainMessage({ root: 'r', relPath: 'a.js', text: '   ' }), /No hay código/);
+  assert.throws(() => lib.explainMessage({ root: 'r', relPath: 'a.js', text: 'x'.repeat(8001) }), /más corto/);
+  assert.strictEqual(lib.explainMessage({ root: 'r', relPath: 'a.js', text: 'x', question: 'q'.repeat(900) }).question.length, 500);
 });

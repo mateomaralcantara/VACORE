@@ -6,7 +6,7 @@ const crypto = require('crypto');
 const { spawn } = require('child_process');
 const lib = require('./lib');
 
-let child = null, panel = null, status = null, out = null;
+let child = null, panel = null, status = null, out = null, loaded = Promise.resolve();
 
 const cfg = () => {
   const c = vscode.workspace.getConfiguration('vacore');
@@ -70,8 +70,26 @@ async function open() {
   refreshStatus(true);
   if (panel) { panel.reveal(); return; }
   panel = vscode.window.createWebviewPanel('vacore', 'VACORE Studio', vscode.ViewColumn.Beside, { enableScripts: true, retainContextWhenHidden: true });
+  let done; loaded = new Promise(r => { done = r; });
+  panel.webview.onDidReceiveMessage(m => { if (m && m.type === 'loaded') done(); });
   panel.webview.html = lib.webviewHtml(c.port, crypto.randomBytes(16).toString('hex'));
   panel.onDidDispose(() => { panel = null; });
+}
+
+// Manda el código seleccionado (o el archivo entero) al Tutor del Studio.
+async function explainSelection() {
+  const ed = vscode.window.activeTextEditor, folder = vscode.workspace.workspaceFolders && vscode.workspace.workspaceFolders[0];
+  if (!ed || !folder) { vscode.window.showWarningMessage('Abre un archivo dentro de una carpeta de proyecto.'); return; }
+  if (ed.document.isUntitled || ed.document.isDirty) { vscode.window.showWarningMessage('Guarda el archivo primero: el Tutor lee la versión guardada.'); return; }
+  let msg;
+  try {
+    const text = ed.selection.isEmpty ? ed.document.getText() : ed.document.getText(ed.selection);
+    msg = lib.explainMessage({ root: folder.uri.fsPath, relPath: vscode.workspace.asRelativePath(ed.document.uri, false), text });
+  } catch (e) { vscode.window.showWarningMessage(e.message); return; }
+  await open();
+  if (!panel) return;
+  await Promise.race([loaded, new Promise(r => setTimeout(r, 8000))]);
+  panel.webview.postMessage(msg);
 }
 
 function activate(ctx) {
@@ -79,6 +97,7 @@ function activate(ctx) {
   status.command = 'vacore.open'; refreshStatus(false); status.show();
   ctx.subscriptions.push(out, status,
     vscode.commands.registerCommand('vacore.open', open),
+    vscode.commands.registerCommand('vacore.explainSelection', explainSelection),
     vscode.commands.registerCommand('vacore.openExternal', async () => { const c = cfg(); try { await startServer(c); await addWorkspace(c); vscode.env.openExternal(vscode.Uri.parse(`http://127.0.0.1:${c.port}/`)); } catch (e) { vscode.window.showErrorMessage(e.message); } }),
     vscode.commands.registerCommand('vacore.stop', () => { if (child) { child.kill(); vscode.window.showInformationMessage('VACORE detenido.'); } else vscode.window.showInformationMessage('VACORE no lo arrancó esta extensión (si lo abriste a mano, ciérralo con Ctrl+C en su terminal).'); }));
   alive(cfg().port).then(refreshStatus);
