@@ -42,6 +42,7 @@ function setView(name) {
   document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x.dataset.view === name));
   if (name === 'memory') safe(loadMemory)();
   if (name === 'practice') safe(loadPractice)();
+  if (name === 'inventory' && !$('invPath').value) $('invPath').value = localStorage.getItem('vacoreInvPath') || '';
   if (name === 'history') safe(loadHistory)();
 }
 document.querySelectorAll('.tab').forEach(b => b.onclick = () => setView(b.dataset.view));
@@ -791,3 +792,22 @@ async function makeSet(kind) {
 }
 $('makePractice').onclick = safe(() => makeSet('practice'));
 $('makeExam').onclick = safe(() => makeSet('exam'));
+
+// ---------- inventory ----------
+$('invScan').onclick = safe(async () => {
+  const path = $('invPath').value.trim(); if (!path) throw Error('Escribe la ruta de la carpeta que quieres revisar.');
+  localStorage.setItem('vacoreInvPath', path); $('invScan').disabled = true; $('invStatus').textContent = 'Revisando carpetas…';
+  try {
+    const r = await api('inventory', {path, depth: 2}), rows = $('invRows'); rows.replaceChildren(); $('invSummary').replaceChildren();
+    $('invStatus').textContent = r.projects.length ? `${r.projects.length} proyecto(s) en ${r.root}` + (r.truncated ? ' · la lista se cortó; escanea una subcarpeta para ver el resto' : '') : 'No encontré proyectos en esa carpeta (busco hasta 2 niveles).';
+    for (const k of ['Conservar', 'Revisar', 'Archivar']) $('invSummary').append(el('span', `${k}: ${r.summary[k]}`, 'badge ' + (k === 'Conservar' ? 'ok' : k === 'Revisar' ? 'warn' : 'muted')), document.createTextNode(' '));
+    $('invTable').hidden = !r.projects.length;
+    for (const p of r.projects) {
+      const tr = el('tr'), name = el('td'); name.append(el('strong', p.name), el('div', p.path, 'muted small'));
+      const code = `${p.code} arch.` + (p.tests ? ' · con pruebas' : '') + (p.readme ? ' · README' : '');
+      const adv = el('td'); adv.append(el('span', p.advice, 'badge ' + (p.advice === 'Conservar' ? 'ok' : p.advice === 'Revisar' ? 'warn' : 'muted')), el('div', p.reason, 'muted small'));
+      const act = el('td'); act.append(btn('Abrir en VACORE', async () => { await api('projects', {path: p.path, name: p.name}); await loadProjects(); notice('Proyecto añadido: ' + p.name); }, 'secondary'));
+      tr.append(name, el('td', (p.stack.join(', ') || '—') + (p.git ? ' · git' : '')), el('td', `${p.last} (hace ${p.age_days} d)`), el('td', code), adv, act); rows.append(tr);
+    }
+  } finally { $('invScan').disabled = false; }
+});

@@ -20,3 +20,7 @@ Reglas para no inflar la cuenta:
 - Un punto solo cuenta si hay prueba automática y, para lo que toca un modelo, al menos una corrida real registrada.
 - Lo que depende de modelos se valida con `scripts/bench.py` y corridas reales, no con el modelo simulado.
 - No se publica el servidor en Internet: lo multiusuario no entra hasta que haya autenticación real.
+
+## Inventario de proyectos (0.4.x)
+
+Pestaña **Inventario**: recorre una carpeta (hasta 2 niveles), detecta proyectos por sus archivos marcadores y aconseja **Conservar / Revisar / Archivar** según fecha de la última modificación, cantidad de código, pruebas y copias (mismo nombre con sufijos como `-copy` o `-master`, o mismo repositorio remoto). No usa modelos ni gasta créditos, solo lee nombres, tamaños y fechas, y no borra ni mueve nada. Desde allí se abre cualquier proyecto en VACORE con un clic.

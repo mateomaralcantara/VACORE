@@ -24,7 +24,8 @@ require('fs').mkdirSync(out, { recursive: true });
   await page.fill('#newName', 'Calculadora de propinas');
   await page.click('#newForm button[type=submit]');
   await page.waitForFunction(() => document.getElementById('notice').textContent.includes('Proyecto creado'));
-  step('Project created: ' + (await page.textContent('#root')));
+  const projectPath = (await page.textContent('#root')).trim();
+  step('Project created: ' + projectPath);
   if (await page.inputValue('#mode') !== 'builder') throw Error('mode should be builder');
 
   await page.fill('#objective', 'Una calculadora de propinas');
@@ -190,6 +191,13 @@ require('fs').mkdirSync(out, { recursive: true });
   }
   await page.waitForFunction(() => document.querySelector('#courseSummary').textContent.includes('conceptos'));
   step('Academy: exam hides answers until finished, graded by code, internal certificate, learning path');
+  // Inventory: scans a folder of projects, no model involved.
+  await page.click('.tab[data-view="inventory"]');
+  await page.fill('#invPath', require('path').dirname(projectPath));
+  await page.click('#invScan');
+  await page.waitForSelector('#invRows tr');
+  if (!/Conservar|Revisar|Archivar/.test(await page.textContent('#invRows'))) throw Error('inventory shows no advice');
+  step('Inventory: folder scanned, advice per project');
   await page.click('.tab[data-view="studio"]');
 
   if (pageErrors.length) throw Error('Studio page errors: ' + pageErrors.join(' | '));

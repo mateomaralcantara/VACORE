@@ -16,6 +16,7 @@
     <button class="tab active" data-view="studio">Estudio</button>
     <button class="tab" data-view="history">Historial</button>
     <button class="tab" data-view="practice">Práctica</button>
+    <button class="tab" data-view="inventory">Inventario</button>
     <button class="tab" data-view="memory">Memoria</button>
     <button class="tab" data-view="settings">Configuración</button>
   </nav>
@@ -152,6 +153,17 @@
 <section id="memory" class="view">
   <div class="section-title"><div><h1>Memoria del proyecto</h1><p class="muted">Notas que puedes incluir como contexto: decisiones, convenciones, errores resueltos.</p></div></div>
   <div class="panel padded"><label for="note">Nueva nota</label><textarea id="note" rows="4"></textarea><div class="toolbar"><button id="saveNote" class="primary">Guardar nota</button><label class="check"><input id="includeMemory" type="checkbox"> Incluir las últimas notas en cada encargo</label></div><div id="notes"></div></div>
+</section>
+
+<section id="inventory" class="view">
+  <div class="section-title"><div><h1>Inventario de proyectos</h1><p class="muted">Recorre una carpeta con tus proyectos y te dice cuáles conservar, revisar o archivar. Solo mira nombres, tamaños y fechas: no usa IA, no gasta créditos y no borra ni mueve nada.</p></div></div>
+  <div class="panel padded">
+    <label for="invPath">Carpeta con tus proyectos</label>
+    <div class="toolbar tight"><input id="invPath" placeholder="C:\Users\martin\Desktop\VSC"><button id="invScan" class="primary">Escanear</button></div>
+    <p id="invStatus" class="muted"></p>
+    <div id="invSummary"></div>
+    <table class="crit" id="invTable" hidden><thead><tr><th>Proyecto</th><th>Tipo</th><th>Última vez</th><th>Código</th><th>Consejo</th><th></th></tr></thead><tbody id="invRows"></tbody></table>
+  </div>
 </section>
 
 <section id="settings" class="view">

@@ -217,3 +217,4 @@ dialog .toolbar { padding: 14px 0 0; }
 #certDialog{max-width:640px;border-radius:12px}
 .cert{text-align:center;padding:24px}.cert-name{font-size:1.8em;font-weight:700;margin:8px 0}.cert .small{font-size:.8em}
 @media print{body>*:not(#certDialog){display:none !important}#certDialog{position:static;border:2px solid #333;box-shadow:none;color:#000;background:#fff;max-width:none}#certDialog .toolbar{display:none}.cert .muted{color:#444}}
+#invPath{min-width:420px}
