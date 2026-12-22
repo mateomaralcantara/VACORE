@@ -46,7 +46,7 @@ def no_index_message(root):
     """Texto del panel Resultado cuando no hay index.html: distingue un proyecto vacío de uno que no es una página web."""
     try: files=Workspace(root).tree()['files']
     except (VacoreError,OSError): files=[]
-    if not files: return 'Este proyecto está vacío: todavía no tiene archivos.'
+    if not files: return 'Este proyecto está vacío: todavía no tiene index.html ni otros archivos.'
     kinds=sorted({os.path.splitext(f['path'])[1].lstrip('.').lower() for f in files if os.path.splitext(f['path'])[1]})[:5]
     return html.escape(f"Este proyecto tiene {len(files)} archivo(s) ({', '.join(kinds) or 'sin extensión'}) pero no es una página web: no tiene index.html, así que no hay vista previa. VACORE sí puede leerlo, explicarlo y modificarlo; para ejecutarlo hazlo tú (por ejemplo con su archivo INICIAR o con python).")
 
