@@ -198,6 +198,19 @@ require('fs').mkdirSync(out, { recursive: true });
   await page.waitForFunction(() => document.getElementById('lesson').textContent.includes('const marcaVSCode'));
   if (await page.evaluate(() => { let bad = false; try { window.dispatchEvent(new MessageEvent('message', {data: {vacore: 'explain', root: 'x', path: 'a.js', text: 'y'}, origin: 'http://evil.example'})); } catch (e) { bad = true; } return bad; })) throw Error('unexpected throw');
   step('VS Code bridge: selection from the editor opened in the Tutor');
+  // Folder picker: browse to a project instead of typing its path.
+  const path = require('path');
+  await page.click('#addProject');
+  await page.fill('#projectPath', path.dirname(projectPath));
+  await page.click('#browseProject');
+  await page.waitForSelector('#folderList .folder-row');
+  await page.click(`#folderList .folder-row:has-text("${path.basename(projectPath)}")`);
+  await page.waitForFunction(p => document.getElementById('folderPath').textContent === p, projectPath);
+  if (!/parece un proyecto/.test(await page.textContent('#folderUse'))) throw Error('project folder not flagged');
+  await page.click('#folderUse');
+  if ((await page.inputValue('#projectPath')) !== projectPath) throw Error('picker did not fill the path');
+  await page.click('#closeDialog');
+  step('Folder picker: browsed to the project and filled its path');
   // External agent: works on a copy, its changes arrive as pending changes for review.
   await page.click('.tab[data-view="agents"]');
   await page.waitForSelector('#agentList button:not([disabled])');

@@ -852,3 +852,29 @@ window.addEventListener('message', safe(async e => {
   if (window.parent === window || e.source !== window.parent || !String(e.origin).startsWith('vscode-webview://')) return;
   await hostExplain(e.data);
 }));
+
+// ---------- folder picker ----------
+const picker = {target: null, current: null};
+async function browseTo(path) {
+  const b = await api('folders?path=' + encodeURIComponent(path || '')); picker.current = b;
+  $('folderPath').textContent = b.path || 'Inicio'; $('folderUp').disabled = !b.path; $('folderUse').disabled = !b.path;
+  $('folderUse').textContent = b.is_project ? 'Usar esta carpeta (parece un proyecto)' : 'Usar esta carpeta';
+  const list = $('folderList'); list.replaceChildren();
+  if (!b.folders.length) list.append(el('p', 'No hay subcarpetas aquí.', 'muted'));
+  for (const f of b.folders) {
+    const row = el('button', undefined, 'folder-row secondary'); row.type = 'button'; row.setAttribute('role', 'listitem');
+    row.append(el('span', '📁 ' + f.name), ...(f.project ? [el('span', 'proyecto', 'badge ok')] : []));
+    row.onclick = safe(() => browseTo(f.path)); list.append(row);
+  }
+  if (b.truncated) list.append(el('p', 'Hay más carpetas de las que se muestran.', 'muted'));
+}
+function pickFolder(input) {
+  picker.target = input; $('folderDialog').showModal();
+  return safe(() => browseTo(input.value.trim() || ''))().then(() => { if (!picker.current) return browseTo(''); });
+}
+$('folderUp').onclick = safe(() => browseTo(picker.current.parent));
+$('folderHome').onclick = safe(() => browseTo(''));
+$('folderCancel').onclick = () => $('folderDialog').close();
+$('folderUse').onclick = () => { if (picker.current?.path) { picker.target.value = picker.current.path; picker.target.dispatchEvent(new Event('input')); } $('folderDialog').close(); };
+$('browseProject').onclick = () => pickFolder($('projectPath'));
+$('invBrowse').onclick = () => pickFolder($('invPath'));

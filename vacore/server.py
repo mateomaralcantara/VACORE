@@ -8,7 +8,7 @@ from .core import Store, Workspace, VacoreError, Conflict, MODES, SKILLS, valida
 from .engine import Engine, models
 from .pipeline import Pipeline
 from .practice import Practice
-from . import inventory
+from . import inventory, folders
 from .extagents import ExternalAgents
 from . import prompts
 from . import __version__, envfile
@@ -97,6 +97,7 @@ class Handler(BaseHTTPRequestHandler):
         b=self.body() if method=='POST' else {}; parts=path.strip('/').split('/')
         if path=='/api/health' and method=='GET': return self.send(200,{'ready':True,'version':__version__,'local_only':True,'projects_dir':str(projects_dir())})
         if path=='/api/catalog' and method=='GET': return self.send(200,{'modes':MODES,'skills':SKILLS,'agents':prompts.catalog(),'tools':['workspace.read','workspace.tree','stage.diff','stage.apply','stage.rollback','syntax.check','preview.sandbox'],'max_concurrent':1})
+        if path=='/api/folders' and method=='GET': return self.send(200,folders.browse(q.get('path',[''])[0]))
         if path=='/api/agents' and method=='GET': return self.send(200,xa.available())
         if path=='/api/inventory' and method=='POST': return self.send(200,inventory.scan(b.get('path'),b.get('depth',2)))
         if path=='/api/models' and method=='GET': return self.send(200,models())

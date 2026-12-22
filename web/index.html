@@ -171,7 +171,7 @@
   <div class="section-title"><div><h1>Inventario de proyectos</h1><p class="muted">Recorre una carpeta con tus proyectos y te dice cuáles conservar, revisar o archivar. Solo mira nombres, tamaños y fechas: no usa IA, no gasta créditos y no borra ni mueve nada.</p></div></div>
   <div class="panel padded">
     <label for="invPath">Carpeta con tus proyectos</label>
-    <div class="toolbar tight"><input id="invPath" placeholder="C:\Users\martin\Desktop\VSC"><button id="invScan" class="primary">Escanear</button></div>
+    <div class="toolbar tight"><input id="invPath" placeholder="C:\Users\martin\Desktop\VSC"><button id="invBrowse" class="secondary">Examinar…</button><button id="invScan" class="primary">Escanear</button></div>
     <p id="invStatus" class="muted"></p>
     <div id="invSummary"></div>
     <table class="crit" id="invTable" hidden><thead><tr><th>Proyecto</th><th>Tipo</th><th>Última vez</th><th>Código</th><th>Consejo</th><th></th></tr></thead><tbody id="invRows"></tbody></table>
@@ -205,6 +205,10 @@ python start.py</pre>
 <footer>VACORE Studio · local-first · <span id="version">v—</span></footer>
 
 <dialog id="newDialog"><form id="newForm"><h2>Nuevo proyecto</h2><p class="muted">Se creará una carpeta vacía en <span id="newDir">tu carpeta de proyectos</span>.</p><label for="newName">Nombre</label><input id="newName" required maxlength="80" placeholder="Calculadora de propinas"><div class="toolbar"><button type="submit" class="primary">Crear</button><button type="button" id="closeNew" class="secondary">Cancelar</button></div></form></dialog>
-<dialog id="projectDialog"><form id="projectForm"><h2>Abrir carpeta existente</h2><p class="muted">Se registra sin copiar ni modificar nada.</p><label for="projectPath">Ruta absoluta</label><input id="projectPath" required placeholder="C:\Users\...\mi-proyecto"><label for="projectName">Nombre (opcional)</label><input id="projectName"><div class="toolbar"><button type="submit" class="primary">Abrir</button><button type="button" id="closeDialog" class="secondary">Cancelar</button></div></form></dialog>
+<dialog id="folderDialog" aria-labelledby="folderTitle"><h2 id="folderTitle">Elegir carpeta</h2><p class="muted">Solo se muestran carpetas. Entra con un clic y pulsa «Usar esta carpeta».</p>
+  <div class="toolbar tight"><button type="button" id="folderUp" class="secondary">↑ Subir</button><button type="button" id="folderHome" class="secondary">Inicio</button><code id="folderPath"></code></div>
+  <div id="folderList" class="folder-list" role="list"></div>
+  <div class="toolbar"><button type="button" id="folderUse" class="primary">Usar esta carpeta</button><button type="button" id="folderCancel" class="secondary">Cancelar</button></div></dialog>
+<dialog id="projectDialog"><form id="projectForm"><h2>Abrir carpeta existente</h2><p class="muted">Se registra sin copiar ni modificar nada.</p><label for="projectPath">Carpeta del proyecto</label><div class="toolbar tight"><input id="projectPath" required placeholder="C:\Users\...\mi-proyecto"><button type="button" id="browseProject" class="secondary">Examinar…</button></div><label for="projectName">Nombre (opcional)</label><input id="projectName"><div class="toolbar"><button type="submit" class="primary">Abrir</button><button type="button" id="closeDialog" class="secondary">Cancelar</button></div></form></dialog>
 </body>
 </html>
